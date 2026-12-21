@@ -19,3 +19,12 @@ test('restore does not throw when the page removed the placeholder', () => {
   expect(restore).not.toThrow()
   expect(v.isConnected).toBe(false)
 })
+
+test('restore returns the class attribute', () => {
+  document.body.innerHTML = '<div id="a"><video class="x"></video></div><div id="b"></div>'
+  const v = document.querySelector('video')!
+  const restore = takeVideo(v, document.getElementById('b')!)
+  v.className = 'main'
+  restore()
+  expect(v.getAttribute('class')).toBe('x')
+})

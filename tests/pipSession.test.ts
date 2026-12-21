@@ -26,3 +26,31 @@ test('opening a second session restores the first video', async () => {
   expect(session.main).toBe(b)
   expect(b.ownerDocument).toBe(session.window.document)
 })
+
+test('addSecond ignores the main video', async () => {
+  const [a] = document.querySelectorAll('video')
+  const s = await openSession(a)
+  s.addSecond(a)
+  expect(s.second).toBeNull()
+})
+
+test('swap exchanges main and second', async () => {
+  const [a, b] = document.querySelectorAll('video')
+  const s = await openSession(a)
+  s.addSecond(b)
+  s.swap()
+  expect(s.main).toBe(b)
+  expect(s.second).toBe(a)
+})
+
+test('close restores both videos', async () => {
+  const [a, b] = document.querySelectorAll('video')
+  const s = await openSession(a)
+  s.addSecond(b)
+  s.swap()
+  s.close()
+  expect(a.parentElement?.id).toBe('a')
+  expect(b.parentElement?.id).toBe('b')
+  expect(a.getAttribute('style')).toBeNull()
+  expect(b.getAttribute('class')).toBeNull()
+})

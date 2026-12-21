@@ -1,6 +1,7 @@
 import css from './pip.css?inline'
 import { type Angle, type Corner, nearestCorner, rotate, rotatedBox } from './layout'
 import { takeVideo } from './videoHost'
+import { DEFAULTS, type Settings, saveSettings } from '../shared/settings'
 
 export interface PipSession {
   window: Window
@@ -16,11 +17,14 @@ const SECOND_SHARE = 0.3
 const GAP = 8
 let current: PipSession | null = null
 
+// Filled once at startup by index.ts, so opening a window never waits on storage.
+export const prefs: Settings = { ...DEFAULTS }
+
 export async function openSession(video: HTMLVideoElement): Promise<PipSession> {
   // One window at a time: the first video goes home before the new one moves.
   current?.close()
   // Must be the first await so the click's user activation is still valid.
-  const pip = await documentPictureInPicture.requestWindow({ width: 480, height: 270 })
+  const pip = await documentPictureInPicture.requestWindow({ width: prefs.width, height: prefs.height })
   const doc = pip.document
 
   const style = doc.createElement('style')
@@ -28,8 +32,8 @@ export async function openSession(video: HTMLVideoElement): Promise<PipSession> 
   doc.head.append(style)
   doc.body.innerHTML = `<div id="bar" role="toolbar" aria-label="Video controls">
     <button id="play" aria-label="Play or pause"></button>
-    <button id="left" aria-label="Rotate left" title="Rotate left (Shift+R)">⟲</button>
-    <button id="right" aria-label="Rotate right" title="Rotate right (R)">⟳</button>
+    <button id="left" aria-label="Rotate left" title="Rotate left (Shift+${prefs.rotateKey.toUpperCase()})">⟲</button>
+    <button id="right" aria-label="Rotate right" title="Rotate right (${prefs.rotateKey.toUpperCase()})">⟳</button>
     <button id="add" aria-label="Add a second video" aria-expanded="false" title="Second video">+</button>
     <button id="swap" aria-label="Swap videos" title="Swap videos" hidden>⇄</button>
   </div>
@@ -155,9 +159,18 @@ export async function openSession(video: HTMLVideoElement): Promise<PipSession> 
     s.addEventListener('pointercancel', up, { once: true })
   })
 
-  pip.addEventListener('resize', layout)
+  let saveTimer = 0
+  pip.addEventListener('resize', () => {
+    layout()
+    clearTimeout(saveTimer)
+    saveTimer = window.setTimeout(() => {
+      prefs.width = pip.innerWidth
+      prefs.height = pip.innerHeight
+      saveSettings({ width: prefs.width, height: prefs.height }).catch(() => {})
+    }, 500)
+  })
   doc.addEventListener('keydown', e => {
-    if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) session.rotate(e.shiftKey ? -90 : 90)
+    if (e.key.toLowerCase() === prefs.rotateKey.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) session.rotate(e.shiftKey ? -90 : 90)
     if (e.key === 'Escape') { menu.hidden = true; addBtn.setAttribute('aria-expanded', 'false') }
   })
   pip.addEventListener('pagehide', () => session.close(), { once: true })

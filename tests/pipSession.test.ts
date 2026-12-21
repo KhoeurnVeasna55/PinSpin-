@@ -27,32 +27,14 @@ test('opening a second session restores the first video', async () => {
   expect(b.ownerDocument).toBe(session.window.document)
 })
 
-test('addSecond ignores the main video', async () => {
+test('close puts the video back with its own style and class', async () => {
   const [a] = document.querySelectorAll('video')
   const s = await openSession(a)
-  s.addSecond(a)
-  expect(s.second).toBeNull()
-})
-
-test('swap exchanges main and second', async () => {
-  const [a, b] = document.querySelectorAll('video')
-  const s = await openSession(a)
-  s.addSecond(b)
-  s.swap()
-  expect(s.main).toBe(b)
-  expect(s.second).toBe(a)
-})
-
-test('close restores both videos', async () => {
-  const [a, b] = document.querySelectorAll('video')
-  const s = await openSession(a)
-  s.addSecond(b)
-  s.swap()
+  s.rotate(90)
   s.close()
   expect(a.parentElement?.id).toBe('a')
-  expect(b.parentElement?.id).toBe('b')
   expect(a.getAttribute('style')).toBeNull()
-  expect(b.getAttribute('class')).toBeNull()
+  expect(a.getAttribute('class')).toBeNull()
 })
 
 test('a site writing inline size onto the floated video does not move it', async () => {
@@ -64,19 +46,6 @@ test('a site writing inline size onto the floated video does not move it', async
   const cs = s.window.getComputedStyle(a)
   expect(cs.width).toBe(s.window.innerWidth + 'px')
   expect(cs.left).toBe('50%')
-})
-
-test('a leftover drag handler does not touch the video after close', async () => {
-  const [a, b] = document.querySelectorAll('video')
-  const s = await openSession(a)
-  s.addSecond(b)
-  b.setPointerCapture = () => {} // jsdom lacks it
-  b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-  b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
-  s.close()
-  b.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }))
-  expect(b.getAttribute('class')).toBeNull()
-  expect(b.getAttribute('style')).toBeNull()
 })
 
 test('a second Float while the window is opening is ignored', async () => {
@@ -115,4 +84,17 @@ test('skip buttons and arrow keys move the main video by the skip amount', async
   expect(a.currentTime).toBe(15)
   doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
   expect(a.currentTime).toBe(20)
+})
+
+test('one rotate button turns right, Shift+click turns left; no second-video buttons', async () => {
+  const [a] = document.querySelectorAll('video')
+  const s = await openSession(a)
+  const doc = s.window.document
+  const rot = doc.getElementById('rotate') as HTMLButtonElement
+  const angle = () => (doc.querySelector('style:last-of-type')!.textContent!.match(/rotate\((\d+)deg\)/) || [])[1]
+  rot.click()
+  expect(angle()).toBe('90')
+  rot.dispatchEvent(new MouseEvent('click', { shiftKey: true }))
+  expect(angle()).toBe('0')
+  expect([...doc.querySelectorAll('#bar button')].map(b => b.id)).toEqual(['back', 'play', 'fwd', 'rotate'])
 })

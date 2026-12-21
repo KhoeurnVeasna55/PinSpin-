@@ -1,14 +1,13 @@
 # PinSpin
 
-A browser extension that floats a website video above your other apps, rotates it quickly, and shows a second video inside the same window.
+A browser extension that floats a website video above your other apps, and rotates it quickly.
 
 > **Status: in development.** Version 1 is built and unit tested, but not yet checked by hand in Chrome and Edge on real sites.
 
 ## Features (version 1)
 
 - **Float:** point at a video (at least 200×120) and click the **Float** button at its top-left corner to open it in an always-on-top window
-- **Quick rotate:** turn the video 90° left or right; it is resized to fit the window
-- **Second video:** **+** picks another video from the same page; it appears small in a corner, can be dragged (it snaps to the nearest corner) and swapped with the main one using **⇄**
+- **Quick rotate:** one ⟳ button turns the video 90° (Shift+click turns it back); it is resized to fit the window
 - **Play and pause** inside the floating window
 - **Skip** back or forward (5 seconds by default, 1–60 in the popup's settings)
 - **Restore:** closing the window returns each video to its page, with its original style and controls
@@ -67,7 +66,6 @@ Manifest V3, TypeScript, Vite with CRXJS, Document Picture-in-Picture API, Vites
 
 - [x] Float, rotate and restore one video
 - [x] Float button and playback controls
-- [x] Second video with drag and swap
 - [x] Saved settings and shortcuts
 - [ ] Testing in Chrome and Edge
 - [ ] Later: videos from a different tab

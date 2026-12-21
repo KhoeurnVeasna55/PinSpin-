@@ -3,7 +3,7 @@ import pkg from './package.json'
 
 export default defineManifest({
   manifest_version: 3,
-  name: 'Float Video',
+  name: 'PinSpin',
   version: pkg.version,
   description: 'Float a page video above other apps, rotate it and add a second video.',
   permissions: ['storage'],

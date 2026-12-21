@@ -1,7 +1,7 @@
 // Moves the real video element into `into` and returns a function that puts it back
 // exactly: same spot, same inline style, classes and controls.
 export function takeVideo(video: HTMLVideoElement, into: HTMLElement): () => void {
-  const placeholder = document.createComment('float-video')
+  const placeholder = document.createComment('pinspin')
   const style = video.getAttribute('style')
   const cls = video.getAttribute('class')
   const controls = video.hasAttribute('controls')

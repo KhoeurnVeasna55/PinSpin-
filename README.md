@@ -12,6 +12,7 @@ A browser extension that floats a website video above your other apps, rotates i
 - **Play and pause** inside the floating window
 - **Restore:** closing the window returns each video to its page, with its original style and controls
 - **Remembers** the window size between uses
+- **Toolbar popup:** click the PinSpin icon to see the videos on the page (pick one to jump to it), turn PinSpin on or off for the current site, change the rotate key and window size, and read a short how-to
 
 ## Requirements
 
@@ -34,7 +35,7 @@ Then load the extension:
 
 After changing the code, run `npm run build` and press the reload icon on the extension card.
 
-Code is in `src/content` (page script, floating window, layout math) and `src/shared/settings.ts`; tests are in `tests/`.
+Code is in `src/content` (page script, floating window, layout math), `src/popup` (toolbar popup) and `src/shared` (settings, popup messages); tests are in `tests/`.
 
 ## Keyboard shortcuts
 
@@ -54,7 +55,7 @@ These work inside the floating window.
 - The window only opens from a real click
 - Videos inside frames (embedded from another site) are not supported
 - Some protected or custom video players may not work, for example ones that rebuild their player when the video leaves the page
-- The rotate key can only be changed through `chrome.storage.local` (`rotateKey`); there is no settings page yet
+- The popup cannot open the floating window itself: Chrome only allows that from a click on the page, so the popup takes you to the video and you click **Float** there
 
 ## Tech stack
 

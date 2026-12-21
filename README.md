@@ -10,6 +10,7 @@ A browser extension that floats a website video above your other apps, rotates i
 - **Quick rotate:** turn the video 90° left or right; it is resized to fit the window
 - **Second video:** **+** picks another video from the same page; it appears small in a corner, can be dragged (it snaps to the nearest corner) and swapped with the main one using **⇄**
 - **Play and pause** inside the floating window
+- **Skip** back or forward (5 seconds by default, 1–60 in the popup's settings)
 - **Restore:** closing the window returns each video to its page, with its original style and controls
 - **Remembers** the window size between uses
 - **Toolbar popup:** click the PinSpin icon to see the videos on the page (pick one to jump to it), turn PinSpin on or off for the current site, change the rotate key and window size, and read a short how-to
@@ -45,6 +46,7 @@ These work inside the floating window.
 | --- | --- |
 | `R` | Rotate right |
 | `Shift` + `R` | Rotate left |
+| `←` / `→` | Skip back / forward |
 | `Esc` | Close the second-video list |
 
 ## Known limits

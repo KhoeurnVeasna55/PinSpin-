@@ -39,6 +39,10 @@
       <input id="rotateKey" maxlength="1" autocomplete="off" spellcheck="false" class="key">
     </div>
     <div class="field">
+      <label for="skipSeconds">Skip seconds</label>
+      <input id="skipSeconds" type="number" min="1" max="60" class="num">
+    </div>
+    <div class="field">
       <label for="width">Window size</label>
       <span class="size">
         <input id="width" type="number" min="200" max="1920" step="10" aria-label="Window width in pixels">
@@ -52,8 +56,8 @@
     <summary>How to use</summary>
     <ol>
       <li>Point at a video and click <b>Float</b> in its top-left corner.</li>
-      <li>In the floating window: <kbd>R</kbd> rotates right, <kbd>Shift</kbd>+<kbd>R</kbd> left.</li>
-      <li>Hover the window for ▶ ⟲ ⟳. <b>+</b> adds a second video; drag it to a corner, <b>⇄</b> swaps.</li>
+      <li>In the floating window: <kbd>R</kbd> rotates right, <kbd>Shift</kbd>+<kbd>R</kbd> left, <kbd>←</kbd> <kbd>→</kbd> skip back or forward.</li>
+      <li>Hover the window for −5s ▶ +5s ⟲ ⟳. <b>+</b> adds a second video; drag it to a corner, <b>⇄</b> swaps.</li>
       <li>Close the window and the videos go back to the page.</li>
     </ol>
     <p class="hint">Videos inside embedded players (iframes) and some custom players don't work. The window only opens from a click on the page.</p>

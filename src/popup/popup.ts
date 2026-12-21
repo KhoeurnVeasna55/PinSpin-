@@ -6,6 +6,7 @@ export async function initPopup(doc: Document): Promise<void> {
   const site = $('site'), list = $('videos'), status = $('status'), saved = $('saved')
   const enabled = $<HTMLInputElement>('enabled')
   const key = $<HTMLInputElement>('rotateKey'), width = $<HTMLInputElement>('width'), height = $<HTMLInputElement>('height')
+  const skip = $<HTMLInputElement>('skipSeconds')
 
   let settings = await loadSettings()
   let savedTimer = 0
@@ -21,13 +22,14 @@ export async function initPopup(doc: Document): Promise<void> {
   key.value = settings.rotateKey.toUpperCase()
   width.value = String(settings.width)
   height.value = String(settings.height)
+  skip.value = String(settings.skipSeconds)
   key.addEventListener('change', () => {
     const k = key.value.trim().toLowerCase()
     const ok = /^[a-z0-9]$/.test(k)
     key.value = (ok ? k : settings.rotateKey).toUpperCase()
     if (ok) void save({ rotateKey: k })
   })
-  const sizeField = (input: HTMLInputElement, name: 'width' | 'height', min: number, max: number) =>
+  const numberField = (input: HTMLInputElement, name: 'width' | 'height' | 'skipSeconds', min: number, max: number) =>
     input.addEventListener('change', () => {
       const n = Math.round(Number(input.value))
       if (!Number.isFinite(n) || input.value === '') { input.value = String(settings[name]); return }
@@ -35,8 +37,9 @@ export async function initPopup(doc: Document): Promise<void> {
       input.value = String(v)
       void save({ [name]: v })
     })
-  sizeField(width, 'width', 200, 1920)
-  sizeField(height, 'height', 120, 1080)
+  numberField(width, 'width', 200, 1920)
+  numberField(height, 'height', 120, 1080)
+  numberField(skip, 'skipSeconds', 1, 60)
 
   // The active tab: its site switch and its videos
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })

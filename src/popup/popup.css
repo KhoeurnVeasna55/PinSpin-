@@ -33,7 +33,7 @@ input[type=number], .key { background: var(--panel); color: var(--text); border:
   padding: 5px 6px; font: inherit; }
 .key { width: 40px; text-align: center; text-transform: uppercase; font-weight: 600; }
 .size { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-.size input { width: 70px; }
+.size input, .num { width: 70px; }
 
 details summary { cursor: pointer; font-weight: 600; }
 details ol { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }

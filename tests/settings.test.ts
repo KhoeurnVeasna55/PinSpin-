@@ -15,12 +15,12 @@ beforeEach(() => {
 })
 
 test('empty storage gives defaults', async () => {
-  expect(await loadSettings()).toEqual({ width: 480, height: 270, rotateKey: 'r', disabledSites: [] })
+  expect(await loadSettings()).toEqual({ width: 480, height: 270, rotateKey: 'r', disabledSites: [], skipSeconds: 5 })
 })
 
 test('saving one field keeps the others', async () => {
   await saveSettings({ width: 640 })
-  expect(await loadSettings()).toEqual({ width: 640, height: 270, rotateKey: 'r', disabledSites: [] })
+  expect(await loadSettings()).toEqual({ width: 640, height: 270, rotateKey: 'r', disabledSites: [], skipSeconds: 5 })
 })
 
 test('toggleSite turns a site off and back on', () => {

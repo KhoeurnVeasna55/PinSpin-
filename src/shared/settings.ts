@@ -1,6 +1,6 @@
-export interface Settings { width: number; height: number; rotateKey: string; disabledSites: string[] }
+export interface Settings { width: number; height: number; rotateKey: string; disabledSites: string[]; skipSeconds: number }
 
-export const DEFAULTS: Settings = { width: 480, height: 270, rotateKey: 'r', disabledSites: [] }
+export const DEFAULTS: Settings = { width: 480, height: 270, rotateKey: 'r', disabledSites: [], skipSeconds: 5 }
 
 export async function loadSettings(): Promise<Settings> {
   // Passing defaults as the keys object fills in whatever is missing.

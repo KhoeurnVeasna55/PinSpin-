@@ -1,5 +1,5 @@
 import css from './pip.css?inline'
-import { type Angle, type Corner, nearestCorner, rotate, rotatedBox } from './layout'
+import { type Angle, type Corner, nearestCorner, rotate, rotatedBox, skipTo } from './layout'
 import { takeVideo } from './videoHost'
 import { isBig, videoLabel } from './pageVideos'
 import { DEFAULTS, type Settings, saveSettings } from '../shared/settings'
@@ -9,6 +9,7 @@ export interface PipSession {
   main: HTMLVideoElement
   second: HTMLVideoElement | null
   rotate(step: 90 | -90): void
+  skip(dir: 1 | -1): void
   addSecond(v: HTMLVideoElement): void
   swap(): void
   close(): void
@@ -52,7 +53,9 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   }
   const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': 'Video controls' })
   bar.append(
+    el('button', { id: 'back', 'aria-label': `Back ${prefs.skipSeconds} seconds`, title: `Back ${prefs.skipSeconds}s (←)` }, `−${prefs.skipSeconds}s`),
     el('button', { id: 'play', 'aria-label': 'Play or pause' }),
+    el('button', { id: 'fwd', 'aria-label': `Forward ${prefs.skipSeconds} seconds`, title: `Forward ${prefs.skipSeconds}s (→)` }, `+${prefs.skipSeconds}s`),
     el('button', { id: 'left', 'aria-label': 'Rotate left', title: `Rotate left (Shift+${key})` }, '⟲'),
     el('button', { id: 'right', 'aria-label': 'Rotate right', title: `Rotate right (${key})` }, '⟳'),
     el('button', { id: 'add', 'aria-label': 'Add a second video', 'aria-expanded': 'false', title: 'Second video' }, '+'),
@@ -115,6 +118,10 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     main: video,
     second: null,
     rotate(step) { angle = rotate(angle, step); layout() },
+    skip(dir) {
+      const m = session.main
+      m.currentTime = skipTo(m.currentTime, dir * prefs.skipSeconds, m.duration)
+    },
     addSecond(v) {
       if (v === session.main || v === session.second) return
       if (session.second) giveBack(session.second)
@@ -148,6 +155,8 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   doc.addEventListener('pause', showPlay, true)
   doc.addEventListener('loadedmetadata', layout, true)
   playBtn.onclick = () => { const m = session.main; m.paused ? m.play().catch(() => {}) : m.pause() }
+  doc.getElementById('back')!.onclick = () => session.skip(-1)
+  doc.getElementById('fwd')!.onclick = () => session.skip(1)
   doc.getElementById('left')!.onclick = () => session.rotate(-90)
   doc.getElementById('right')!.onclick = () => session.rotate(90)
   swapBtn.onclick = () => session.swap()
@@ -203,6 +212,7 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   })
   doc.addEventListener('keydown', e => {
     if (e.key.toLowerCase() === prefs.rotateKey.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) session.rotate(e.shiftKey ? -90 : 90)
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); session.skip(e.key === 'ArrowLeft' ? -1 : 1) }
     if (e.key === 'Escape') { menu.hidden = true; addBtn.setAttribute('aria-expanded', 'false') }
   })
   pip.addEventListener('pagehide', () => session.close(), { once: true })

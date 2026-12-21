@@ -100,3 +100,19 @@ test('works when the window blocks innerHTML (Trusted Types)', async () => {
   const s = await openSession(a)
   expect(s.window.document.getElementById('play')).not.toBeNull()
 })
+
+test('skip buttons and arrow keys move the main video by the skip amount', async () => {
+  const [a] = document.querySelectorAll('video')
+  Object.defineProperty(a, 'duration', { value: 60 })
+  Object.defineProperty(a, 'currentTime', { value: 20, writable: true })
+  const s = await openSession(a)
+  const doc = s.window.document
+  ;(doc.getElementById('fwd') as HTMLButtonElement).click()
+  expect(a.currentTime).toBe(25)
+  ;(doc.getElementById('back') as HTMLButtonElement).click()
+  expect(a.currentTime).toBe(20)
+  doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+  expect(a.currentTime).toBe(15)
+  doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+  expect(a.currentTime).toBe(20)
+})

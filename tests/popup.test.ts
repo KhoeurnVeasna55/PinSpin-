@@ -29,7 +29,7 @@ beforeEach(() => {
   document.body.innerHTML = `
     <span id="site"></span><input id="enabled" type="checkbox">
     <ul id="videos"></ul><p id="status"></p>
-    <input id="rotateKey"><input id="width" type="number"><input id="height" type="number"><span id="saved"></span>`
+    <input id="rotateKey"><input id="width" type="number"><input id="height" type="number"><input id="skipSeconds" type="number"><span id="saved"></span>`
   window.close = vi.fn()
   fakeChrome()
 })
@@ -74,4 +74,15 @@ test('a page PinSpin cannot reach shows a hint instead of videos', async () => {
   await initPopup(document)
   expect(document.getElementById('status')!.textContent).toMatch(/reload/i)
   expect((document.getElementById('enabled') as HTMLInputElement).disabled).toBe(true)
+})
+
+test('skip seconds loads and saves within 1 to 60', async () => {
+  store = { skipSeconds: 10 }
+  await initPopup(document)
+  const skip = document.getElementById('skipSeconds') as HTMLInputElement
+  expect(skip.value).toBe('10')
+  skip.value = '90'
+  skip.dispatchEvent(new Event('change'))
+  await new Promise(r => setTimeout(r))
+  expect(store.skipSeconds).toBe(60)
 })

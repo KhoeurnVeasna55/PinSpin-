@@ -1,48 +1,70 @@
-# Float Video
+# PinSpin
 
-A Chrome and Edge extension (version 116 or later, desktop) that floats a website video in a window above your other apps, rotates it, and can show a second video from the same page inside that window.
+A browser extension that floats a website video above your other apps, rotates it quickly, and shows a second video inside the same window.
 
-## Install
+> **Status: in development.** Version 1 is built and unit tested, but not yet checked by hand in Chrome and Edge on real sites.
+
+## Features (version 1)
+
+- **Float:** point at a video (at least 200×120) and click the **Float** button at its top-left corner to open it in an always-on-top window
+- **Quick rotate:** turn the video 90° left or right; it is resized to fit the window
+- **Second video:** **+** picks another video from the same page; it appears small in a corner, can be dragged (it snaps to the nearest corner) and swapped with the main one using **⇄**
+- **Play and pause** inside the floating window
+- **Restore:** closing the window returns each video to its page, with its original style and controls
+- **Remembers** the window size between uses
+
+## Requirements
+
+- Chrome or Edge 116 or later, on a desktop computer
+- Node.js 22 or later (for development)
+
+## Development setup
 
 ```bash
 npm install
+npm test
 npm run build
 ```
 
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Turn on **Developer mode**.
-3. Click **Load unpacked** and pick the `dist` folder.
+Then load the extension:
+
+1. Open `chrome://extensions` (or `edge://extensions`)
+2. Turn on **Developer mode**
+3. Click **Load unpacked** and select the `dist` folder
 
 After changing the code, run `npm run build` and press the reload icon on the extension card.
 
-## Use
+Code is in `src/content` (page script, floating window, layout math) and `src/shared/settings.ts`; tests are in `tests/`.
 
-- Point at a video (at least 200×120). A **Float** button appears at its top-left corner. Click it.
-- In the floating window, hover to show the controls:
-  - **▶ / ❚❚** play or pause
-  - **⟲ / ⟳** rotate left or right by 90°. Keyboard: **R** right, **Shift+R** left.
-  - **+** pick a second video from the same page. It appears small in the bottom-right corner. Drag it; it snaps to the nearest corner.
-  - **⇄** swap the main and second videos.
-  - **Esc** closes the video list.
-- Close the window and every video goes back to where it was on the page.
+## Keyboard shortcuts
 
-The window size is remembered between uses.
+These work inside the floating window.
+
+| Key | Action |
+| --- | --- |
+| `R` | Rotate right |
+| `Shift` + `R` | Rotate left |
+| `Esc` | Close the second-video list |
 
 ## Known limits
 
-- One floating window at a time. Floating another video sends the first one back.
-- The browser decides where the window appears; drag it where you want it.
-- Closing the original tab closes the window.
-- The window only opens from a real click.
-- Videos inside iframes (many embedded players) are not supported.
-- Some sites rebuild their player when the video leaves the page and may not work.
-- The rotate key can only be changed through `chrome.storage.local` (`rotateKey`); there is no options page yet.
+- Only one floating window at a time; floating another video sends the first one back
+- The extension cannot choose where the window appears on screen
+- Closing the original tab closes the window
+- The window only opens from a real click
+- Videos inside frames (embedded from another site) are not supported
+- Some protected or custom video players may not work, for example ones that rebuild their player when the video leaves the page
+- The rotate key can only be changed through `chrome.storage.local` (`rotateKey`); there is no settings page yet
 
-## Develop
+## Tech stack
 
-```bash
-npm test        # unit tests (Vitest + jsdom)
-npm run build   # type-check and build into dist/
-```
+Manifest V3, TypeScript, Vite with CRXJS, Document Picture-in-Picture API, Vitest
 
-Code is in `src/content` (page script, floating window, layout math) and `src/shared/settings.ts`.
+## Roadmap
+
+- [x] Float, rotate and restore one video
+- [x] Float button and playback controls
+- [x] Second video with drag and swap
+- [x] Saved settings and shortcuts
+- [ ] Testing in Chrome and Edge
+- [ ] Later: videos from a different tab

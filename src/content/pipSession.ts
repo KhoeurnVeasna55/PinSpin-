@@ -20,7 +20,16 @@ let current: PipSession | null = null
 // Filled once at startup by index.ts, so opening a window never waits on storage.
 export const prefs: Settings = { ...DEFAULTS }
 
-export async function openSession(video: HTMLVideoElement): Promise<PipSession> {
+let opening: Promise<PipSession> | null = null
+
+export function openSession(video: HTMLVideoElement): Promise<PipSession> {
+  // A second click while the window is still opening would race the first session.
+  if (opening) return opening
+  opening = start(video).finally(() => { opening = null })
+  return opening
+}
+
+async function start(video: HTMLVideoElement): Promise<PipSession> {
   // One window at a time: the first video goes home before the new one moves.
   current?.close()
   // Must be the first await so the click's user activation is still valid.
@@ -30,14 +39,25 @@ export async function openSession(video: HTMLVideoElement): Promise<PipSession> 
   const style = doc.createElement('style')
   style.textContent = css
   doc.head.append(style)
-  doc.body.innerHTML = `<div id="bar" role="toolbar" aria-label="Video controls">
-    <button id="play" aria-label="Play or pause"></button>
-    <button id="left" aria-label="Rotate left" title="Rotate left (Shift+${prefs.rotateKey.toUpperCase()})">⟲</button>
-    <button id="right" aria-label="Rotate right" title="Rotate right (${prefs.rotateKey.toUpperCase()})">⟳</button>
-    <button id="add" aria-label="Add a second video" aria-expanded="false" title="Second video">+</button>
-    <button id="swap" aria-label="Swap videos" title="Swap videos" hidden>⇄</button>
-  </div>
-  <div id="menu" role="menu" hidden></div>`
+  const geo = doc.createElement('style')
+  doc.head.append(geo)
+  const key = prefs.rotateKey.toUpperCase()
+  // Built with createElement: sites like YouTube enforce Trusted Types, which blocks innerHTML.
+  const el = (tag: string, attrs: Record<string, string>, text = '') => {
+    const e = doc.createElement(tag)
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v)
+    e.textContent = text
+    return e
+  }
+  const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': 'Video controls' })
+  bar.append(
+    el('button', { id: 'play', 'aria-label': 'Play or pause' }),
+    el('button', { id: 'left', 'aria-label': 'Rotate left', title: `Rotate left (Shift+${key})` }, '⟲'),
+    el('button', { id: 'right', 'aria-label': 'Rotate right', title: `Rotate right (${key})` }, '⟳'),
+    el('button', { id: 'add', 'aria-label': 'Add a second video', 'aria-expanded': 'false', title: 'Second video' }, '+'),
+    el('button', { id: 'swap', 'aria-label': 'Swap videos', title: 'Swap videos', hidden: '' }, '⇄'),
+  )
+  doc.body.append(bar, el('div', { id: 'menu', role: 'menu', hidden: '' }))
 
   const restores = new Map<HTMLVideoElement, () => void>()
   const take = (v: HTMLVideoElement) => {
@@ -58,24 +78,34 @@ export async function openSession(video: HTMLVideoElement): Promise<PipSession> 
   let angle: Angle = 0
   let corner: Corner = 'br'
   let closed = false
+  let drag: { x: number; y: number } | null = null
   const playBtn = doc.getElementById('play')!
   const swapBtn = doc.getElementById('swap')!
   const menu = doc.getElementById('menu')!
   const addBtn = doc.getElementById('add')!
 
+  // Geometry lives in a stylesheet with !important: players such as YouTube keep writing
+  // inline width/height/left/top onto their video, and that must not move it in this window.
   const layout = () => {
+    if (closed) return
     const { main, second } = session
     const box = rotatedBox(angle, pip.innerWidth, pip.innerHeight)
     main.className = 'main'
-    main.style.cssText = `width:${box.width}px;height:${box.height}px;transform:translate(-50%, -50%) rotate(${angle}deg)`
+    let rules = `.main{width:${box.width}px!important;height:${box.height}px!important;left:50%!important;top:50%!important;` +
+      `right:auto!important;bottom:auto!important;transform:translate(-50%, -50%) rotate(${angle}deg)!important}`
     swapBtn.hidden = !second
-    if (!second) return
-    const w = Math.round(pip.innerWidth * SECOND_SHARE)
-    const ratio = second.videoWidth && second.videoHeight ? second.videoHeight / second.videoWidth : 9 / 16
-    const h = Math.round(w * ratio)
-    second.className = 'second'
-    second.style.cssText = `width:${w}px;height:${h}px;` +
-      `${corner[0] === 't' ? 'top' : 'bottom'}:${GAP}px;${corner[1] === 'l' ? 'left' : 'right'}:${GAP}px`
+    if (second) {
+      const w = Math.round(pip.innerWidth * SECOND_SHARE)
+      const ratio = second.videoWidth && second.videoHeight ? second.videoHeight / second.videoWidth : 9 / 16
+      const h = Math.round(w * ratio)
+      second.className = 'second'
+      const pos = drag
+        ? `left:${drag.x}px!important;top:${drag.y}px!important;right:auto!important;bottom:auto!important`
+        : `${corner[0] === 't' ? 'top' : 'bottom'}:${GAP}px!important;${corner[0] === 't' ? 'bottom' : 'top'}:auto!important;` +
+          `${corner[1] === 'l' ? 'left' : 'right'}:${GAP}px!important;${corner[1] === 'l' ? 'right' : 'left'}:auto!important`
+      rules += `.second{width:${w}px!important;height:${h}px!important;transform:none!important;${pos}}`
+    }
+    geo.textContent = rules
   }
   const showPlay = () => { playBtn.textContent = session.main.paused ? '▶' : '❚❚' }
 
@@ -146,17 +176,18 @@ export async function openSession(video: HTMLVideoElement): Promise<PipSession> 
     s.setPointerCapture(e.pointerId)
     const r = s.getBoundingClientRect()
     const dx = e.clientX - r.left, dy = e.clientY - r.top
-    s.style.cssText += `;top:${r.top}px;left:${r.left}px;right:auto;bottom:auto;cursor:grabbing`
-    const move = (m: PointerEvent) => { s.style.left = m.clientX - dx + 'px'; s.style.top = m.clientY - dy + 'px' }
+    // One controller per drag, so no handler is left on the video when it goes back to the page.
+    const ac = new AbortController()
+    s.addEventListener('pointermove', m => { drag = { x: m.clientX - dx, y: m.clientY - dy }; layout() }, { signal: ac.signal })
     const up = () => {
-      s.removeEventListener('pointermove', move)
+      ac.abort()
+      drag = null
       const b = s.getBoundingClientRect()
       corner = nearestCorner(b.left + b.width / 2, b.top + b.height / 2, pip.innerWidth, pip.innerHeight)
       layout()
     }
-    s.addEventListener('pointermove', move)
-    s.addEventListener('pointerup', up, { once: true })
-    s.addEventListener('pointercancel', up, { once: true })
+    s.addEventListener('pointerup', up, { signal: ac.signal })
+    s.addEventListener('pointercancel', up, { signal: ac.signal })
   })
 
   let saveTimer = 0

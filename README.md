@@ -7,7 +7,7 @@ A browser extension that floats a website video above your other apps, and rotat
 ## Features (version 1)
 
 - **Float:** point at a video (at least 200×120) and click the **Float** button at its top-left corner to open it in an always-on-top window
-- **Quick rotate:** one ⟳ button turns the video 90° (Shift+click turns it back); it is resized to fit the window
+- **Quick rotate:** one ⟳ button turns the video 90° (Shift+click turns it back); the window turns with it, so the video fills it
 - **Play and pause** inside the floating window
 - **Skip** back or forward (5 seconds by default, 1–60 in the popup's settings)
 - **Restore:** closing the window returns each video to its page, with its original style and controls

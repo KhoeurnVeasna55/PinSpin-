@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { openSession } from '../src/content/pipSession'
 
 // A same-origin iframe stands in for the Document Picture-in-Picture window.
@@ -97,4 +97,21 @@ test('one rotate button turns right, Shift+click turns left; no second-video but
   rot.dispatchEvent(new MouseEvent('click', { shiftKey: true }))
   expect(angle()).toBe('0')
   expect([...doc.querySelectorAll('#bar button')].map(b => b.id)).toEqual(['back', 'play', 'fwd', 'rotate'])
+})
+
+test('rotating swaps the window width and height', async () => {
+  const [a] = document.querySelectorAll('video')
+  const s = await openSession(a)
+  const w = s.window.innerWidth, h = s.window.innerHeight
+  s.window.resizeBy = vi.fn()
+  s.rotate(90)
+  expect(s.window.resizeBy).toHaveBeenCalledWith(h - w, w - h)
+})
+
+test('a window that refuses to resize still rotates', async () => {
+  const [a] = document.querySelectorAll('video')
+  const s = await openSession(a)
+  s.window.resizeBy = () => { throw new DOMException('needs user activation', 'NotAllowedError') }
+  expect(() => s.rotate(90)).not.toThrow()
+  expect(s.window.document.querySelector('style:last-of-type')!.textContent).toContain('rotate(90deg)')
 })

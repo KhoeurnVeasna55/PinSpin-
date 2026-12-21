@@ -86,7 +86,13 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   const session: PipSession = {
     window: pip,
     main: video,
-    rotate(step) { angle = rotate(angle, step); layout() },
+    rotate(step) {
+      angle = rotate(angle, step)
+      layout()
+      // Every quarter turn flips the shape, so turn the window too. Needs a click or key press;
+      // if the browser refuses, the video still fits inside the old window.
+      try { pip.resizeBy(pip.innerHeight - pip.innerWidth, pip.innerWidth - pip.innerHeight) } catch {}
+    },
     skip(dir) { video.currentTime = skipTo(video.currentTime, dir * prefs.skipSeconds, video.duration) },
     close() {
       if (closed) return
@@ -116,8 +122,10 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     layout()
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(() => {
-      prefs.width = pip.innerWidth
-      prefs.height = pip.innerHeight
+      // Save the unrotated shape, so the next window opens the usual way round.
+      const size = rotatedBox(angle, pip.innerWidth, pip.innerHeight)
+      prefs.width = size.width
+      prefs.height = size.height
       saveSettings({ width: prefs.width, height: prefs.height }).catch(() => {})
     }, 500)
   })

@@ -7,6 +7,7 @@ export default defineManifest({
   version: pkg.version,
   description: 'Float a page video above other apps, rotate it and add a second video.',
   permissions: ['storage'],
+  action: { default_popup: 'src/popup/index.html' as string, default_title: 'PinSpin' },
   content_scripts: [{
     js: ['src/content/index.ts'],
     matches: ['<all_urls>'],

@@ -1,9 +1,9 @@
-const MIN_W = 200
-const MIN_H = 120
+import { isBig } from './pageVideos'
 
 // Shows one Float button over whichever big video the pointer is on.
 // A live collection, so videos the site adds later are covered without an observer.
-export function watchVideos(onFloat: (v: HTMLVideoElement) => void): void {
+// `enabled` is checked on every move, so the popup's on/off switch takes effect at once.
+export function watchVideos(onFloat: (v: HTMLVideoElement) => void, enabled: () => boolean = () => true) {
   const videos = document.getElementsByTagName('video')
   const btn = document.createElement('button')
   btn.textContent = 'Float'
@@ -26,17 +26,32 @@ export function watchVideos(onFloat: (v: HTMLVideoElement) => void): void {
     requestAnimationFrame(() => {
       queued = false
       target = null
-      for (const v of videos) {
-        const r = v.getBoundingClientRect()
-        if (r.width >= MIN_W && r.height >= MIN_H &&
-            e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-          target = v
-          btn.style.left = r.left + 8 + 'px'
-          btn.style.top = r.top + 8 + 'px'
-          break
+      if (enabled()) {
+        for (const v of videos) {
+          const r = v.getBoundingClientRect()
+          if (isBig(v) && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+            place(v)
+            break
+          }
         }
       }
       btn.style.display = target ? 'block' : 'none'
     })
   }, { passive: true })
+
+  function place(v: HTMLVideoElement) {
+    const r = v.getBoundingClientRect()
+    target = v
+    btn.style.left = r.left + 8 + 'px'
+    btn.style.top = r.top + 8 + 'px'
+  }
+
+  return {
+    // Used by the popup's video list: point the Float button at this video until the mouse moves.
+    showOn(v: HTMLVideoElement) {
+      place(v)
+      btn.style.display = 'block'
+      btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 400, iterations: 3 })
+    },
+  }
 }

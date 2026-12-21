@@ -1,6 +1,7 @@
 import css from './pip.css?inline'
 import { type Angle, type Corner, nearestCorner, rotate, rotatedBox } from './layout'
 import { takeVideo } from './videoHost'
+import { isBig, videoLabel } from './pageVideos'
 import { DEFAULTS, type Settings, saveSettings } from '../shared/settings'
 
 export interface PipSession {
@@ -153,13 +154,13 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   addBtn.onclick = () => {
     if (!menu.hidden) { menu.hidden = true; addBtn.setAttribute('aria-expanded', 'false'); return }
     // Videos still on the page; the ones in this window already left it.
-    const others = [...document.getElementsByTagName('video')]
+    const others = [...document.getElementsByTagName('video')].filter(isBig)
     menu.replaceChildren()
     if (!others.length) menu.append(Object.assign(doc.createElement('p'), { textContent: 'No other videos on this page' }))
     others.forEach((v, i) => {
       const item = doc.createElement('button')
       item.setAttribute('role', 'menuitem')
-      const label = v.getAttribute('aria-label') || v.title || `Video ${i + 1}`
+      const label = videoLabel(v, i + 1)
       item.textContent = v.videoWidth ? `${label} (${v.videoWidth}×${v.videoHeight})` : label
       item.onclick = () => { menu.hidden = true; addBtn.setAttribute('aria-expanded', 'false'); session.addSecond(v) }
       menu.append(item)

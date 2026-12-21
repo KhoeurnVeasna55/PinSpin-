@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { rotate, rotatedBox, skipTo } from '../src/content/layout'
+import { formatTime, rotate, rotatedBox, skipTo } from '../src/content/layout'
 
 test('rotate wraps', () => {
   expect(rotate(270, 90)).toBe(0)
@@ -16,4 +16,11 @@ test('skipTo stays inside the video', () => {
   expect(skipTo(58, 5, 60)).toBe(60)
   expect(skipTo(100, 5, Infinity)).toBe(105) // live stream
   expect(skipTo(3, 5, NaN)).toBe(8) // not loaded yet
+})
+
+test('formatTime reads like YouTube', () => {
+  expect(formatTime(0)).toBe('0:00')
+  expect(formatTime(65.7)).toBe('1:05')
+  expect(formatTime(3725)).toBe('1:02:05')
+  expect(formatTime(NaN)).toBe('0:00')
 })

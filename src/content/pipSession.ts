@@ -1,5 +1,5 @@
 import css from './pip.css?inline'
-import { type Angle, rotate, rotatedBox, skipTo } from './layout'
+import { type Angle, formatTime, rotate, rotatedBox, skipTo } from './layout'
 import { takeVideo } from './videoHost'
 import { DEFAULTS, type Settings, saveSettings } from '../shared/settings'
 
@@ -59,9 +59,13 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     icon.append(path)
   }
   rotBtn.append(icon)
+  const timeEl = el('span', { id: 'time' })
   const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': 'Video controls' })
-  bar.append(backBtn, playBtn, fwdBtn, rotBtn)
-  doc.body.append(bar)
+  bar.append(backBtn, playBtn, fwdBtn, timeEl, rotBtn)
+  const seek = el('div', { id: 'seek', role: 'slider', 'aria-label': 'Seek', 'aria-valuemin': '0', tabindex: '0' })
+  const fill = el('div', { id: 'fill' })
+  seek.append(fill)
+  doc.body.append(bar, seek)
 
   const playing = !video.paused
   const restore = takeVideo(video, doc.body)
@@ -82,6 +86,18 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
       `right:auto!important;bottom:auto!important;transform:translate(-50%, -50%) rotate(${angle}deg)!important}`
   }
   const showPlay = () => { playBtn.textContent = video.paused ? '▶' : '❚❚' }
+  const showTime = () => {
+    const d = video.duration, t = video.currentTime
+    const live = d === Infinity
+    timeEl.textContent = live ? 'LIVE' : `${formatTime(t)} / ${formatTime(d)}`
+    fill.style.width = `${Number.isFinite(d) && d > 0 ? Math.min(1, t / d) * 100 : 0}%`
+    seek.hidden = live
+    seek.setAttribute('aria-valuemax', String(Number.isFinite(d) ? Math.round(d) : 0))
+    seek.setAttribute('aria-valuenow', String(Math.round(t)))
+    seek.setAttribute('aria-valuetext', timeEl.textContent)
+  }
+  // Listeners on the video go away on close, since the video goes back to the page.
+  const videoEvents = new AbortController()
 
   const session: PipSession = {
     window: pip,
@@ -98,8 +114,7 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
       if (closed) return
       closed = true
       if (current === session) current = null
-      video.removeEventListener('play', showPlay)
-      video.removeEventListener('pause', showPlay)
+      videoEvents.abort()
       const playing = !video.paused
       restore()
       if (playing && video.isConnected) video.play().catch(() => {})
@@ -109,9 +124,29 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
 
   layout()
   showPlay()
+  showTime()
 
-  video.addEventListener('play', showPlay)
-  video.addEventListener('pause', showPlay)
+  const on = { signal: videoEvents.signal }
+  video.addEventListener('play', showPlay, on)
+  video.addEventListener('pause', showPlay, on)
+  for (const type of ['timeupdate', 'durationchange', 'loadedmetadata', 'seeked']) video.addEventListener(type, showTime, on)
+
+  // Click or drag on the progress bar to jump, like YouTube.
+  seek.addEventListener('pointerdown', e => {
+    e.preventDefault()
+    seek.setPointerCapture(e.pointerId)
+    const go = (x: number) => {
+      const r = seek.getBoundingClientRect(), d = video.duration
+      if (!Number.isFinite(d) || !r.width) return
+      video.currentTime = Math.min(1, Math.max(0, (x - r.left) / r.width)) * d
+      showTime()
+    }
+    go(e.clientX)
+    const drag = new AbortController()
+    seek.addEventListener('pointermove', m => go(m.clientX), { signal: drag.signal })
+    seek.addEventListener('pointerup', () => drag.abort(), { signal: drag.signal })
+    seek.addEventListener('pointercancel', () => drag.abort(), { signal: drag.signal })
+  })
   playBtn.onclick = () => { video.paused ? video.play().catch(() => {}) : video.pause() }
   backBtn.onclick = () => session.skip(-1)
   fwdBtn.onclick = () => session.skip(1)

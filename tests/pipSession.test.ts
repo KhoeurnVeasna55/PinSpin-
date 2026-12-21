@@ -115,3 +115,40 @@ test('a window that refuses to resize still rotates', async () => {
   expect(() => s.rotate(90)).not.toThrow()
   expect(s.window.document.querySelector('style:last-of-type')!.textContent).toContain('rotate(90deg)')
 })
+
+function timed(v: HTMLVideoElement, current: number, duration: number) {
+  Object.defineProperty(v, 'duration', { value: duration, configurable: true })
+  Object.defineProperty(v, 'currentTime', { value: current, writable: true, configurable: true })
+}
+
+test('the time label shows watched / total and follows playback', async () => {
+  const [a] = document.querySelectorAll('video')
+  timed(a, 65, 600)
+  const s = await openSession(a)
+  const doc = s.window.document
+  expect(doc.getElementById('time')!.textContent).toBe('1:05 / 10:00')
+  expect(parseFloat((doc.getElementById('fill') as HTMLElement).style.width)).toBeCloseTo((65 / 600) * 100, 3)
+  a.currentTime = 300
+  a.dispatchEvent(new Event('timeupdate'))
+  expect(doc.getElementById('time')!.textContent).toBe('5:00 / 10:00')
+  expect(doc.getElementById('seek')!.getAttribute('aria-valuenow')).toBe('300')
+})
+
+test('clicking the progress bar jumps to that point', async () => {
+  const [a] = document.querySelectorAll('video')
+  timed(a, 0, 600)
+  const s = await openSession(a)
+  const bar = s.window.document.getElementById('seek')!
+  bar.getBoundingClientRect = () => ({ left: 0, width: 400, top: 0, height: 6, right: 400, bottom: 6, x: 0, y: 0, toJSON() {} })
+  bar.setPointerCapture = () => {} // jsdom lacks it
+  bar.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, bubbles: true }))
+  bar.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, bubbles: true }))
+  expect(a.currentTime).toBe(150)
+})
+
+test('a live stream shows LIVE instead of a total', async () => {
+  const [a] = document.querySelectorAll('video')
+  timed(a, 42, Infinity)
+  const s = await openSession(a)
+  expect(s.window.document.getElementById('time')!.textContent).toBe('LIVE')
+})

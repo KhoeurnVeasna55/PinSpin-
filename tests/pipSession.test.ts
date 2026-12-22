@@ -226,3 +226,27 @@ test('a remembered site opens with its rule and saves changes to it', async () =
   press(s, 'mirror')
   expect(set).not.toHaveBeenCalled()
 })
+
+test('a pin opens at its own size, cropped, without video-only controls or saving its size', async () => {
+  const set = vi.fn(async (_: any) => {})
+  ;(globalThis as any).chrome = { storage: { local: { set } } }
+  const request = vi.spyOn((window as any).documentPictureInPicture, 'requestWindow')
+  const s = await openSession(document.querySelector('video')!, { width: 300, height: 200, crop: 'inset(1% 2% 3% 4%)' })
+  expect(request).toHaveBeenCalledWith({ width: 300, height: 200 })
+  expect(geometry(s)).toContain('object-view-box:inset(1% 2% 3% 4%)')
+  const shown = [...s.window.document.querySelectorAll<HTMLElement>('#bar > *')].filter(e => !e.hidden).map(e => e.id)
+  expect(shown).toEqual(['play', 'rotate', 'mirror'])
+  vi.useFakeTimers()
+  s.window.dispatchEvent(new Event('resize'))
+  vi.runAllTimers()
+  vi.useRealTimers()
+  expect(set).not.toHaveBeenCalled()
+})
+
+test('a pin keeps the shape of the picked part, so nothing outside it can show', async () => {
+  const s = await openSession(document.querySelector('video')!, { width: 300, height: 200, crop: 'inset(0% 50% 50% 0%)' })
+  const [, w, h] = geometry(s).match(/width:([\d.]+)px!important;height:([\d.]+)px/)!.map(Number)
+  expect(w / h).toBeCloseTo(300 / 200, 3)
+  expect(w).toBeLessThanOrEqual(s.window.innerWidth)
+  expect(h).toBeLessThanOrEqual(s.window.innerHeight)
+})

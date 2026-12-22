@@ -18,21 +18,25 @@ export const prefs: Settings = { ...DEFAULTS }
 
 let opening: Promise<PipSession> | null = null
 
-export function openSession(video: HTMLVideoElement): Promise<PipSession> {
+// Live Pin: a screen capture, cropped, in a window shaped like the picked part.
+export interface Pin { width: number; height: number; crop: string }
+
+export function openSession(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
   // A second click while the window is still opening would race the first session.
   if (opening) return opening
-  opening = start(video).finally(() => { opening = null })
+  opening = start(video, pin).finally(() => { opening = null })
   return opening
 }
 
-async function start(video: HTMLVideoElement): Promise<PipSession> {
+async function start(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
   // One window at a time: the first video goes home before the new one moves.
   current?.close()
   const rule = prefs.siteRules[location.hostname]
   let angle: Angle = rule?.angle ?? 0
   let mirror = rule?.mirror ?? false
   // Must be the first await so the click's user activation is still valid.
-  const pip = await documentPictureInPicture.requestWindow(rotatedBox(angle, prefs.width, prefs.height))
+  const pip = await documentPictureInPicture.requestWindow(
+    pin ? { width: pin.width, height: pin.height } : rotatedBox(angle, prefs.width, prefs.height))
   const doc = pip.document
 
   const style = doc.createElement('style')
@@ -93,15 +97,20 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   // inline width/height/left/top onto their video, and that must not move it in this window.
   const layout = () => {
     if (closed) return
-    const box = rotatedBox(angle, pip.innerWidth, pip.innerHeight)
+    let box = rotatedBox(angle, pip.innerWidth, pip.innerHeight)
+    if (pin) {
+      // Exactly the picked part's shape: with spare room, Chrome paints the screen around the crop into it.
+      const k = Math.min(box.width / pin.width, box.height / pin.height)
+      box = { width: pin.width * k, height: pin.height * k }
+    }
     geo.textContent = `.main{width:${box.width}px!important;height:${box.height}px!important;left:50%!important;top:50%!important;` +
-      `right:auto!important;bottom:auto!important;transform:translate(-50%, -50%) rotate(${angle}deg)${mirror ? ' scaleX(-1)' : ''}!important}`
+      `right:auto!important;bottom:auto!important;transform:translate(-50%, -50%) rotate(${angle}deg)${mirror ? ' scaleX(-1)' : ''}!important;${pin ? `object-view-box:${pin.crop}` : ''}}`
     mirrorBtn.setAttribute('aria-pressed', String(mirror))
   }
   const showPlay = () => { playBtn.textContent = video.paused ? '▶' : '❚❚' }
   const showTime = () => {
     const d = video.duration, t = video.currentTime
-    const live = d === Infinity
+    const live = !!pin || d === Infinity
     timeEl.textContent = live ? 'LIVE' : `${formatTime(t)} / ${formatTime(d)}`
     fill.style.width = `${Number.isFinite(d) && d > 0 ? Math.min(1, t / d) * 100 : 0}%`
     seek.hidden = live
@@ -121,7 +130,7 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     loopBtn.setAttribute('aria-label', title)
     loopBtn.setAttribute('aria-pressed', String(!!loop))
     const d = video.duration
-    loopBtn.hidden = d === Infinity
+    loopBtn.hidden = !!pin || d === Infinity
     region.hidden = !loop || !(d > 0)
     if (loop) {
       region.style.left = `${(loop.a / d) * 100}%`
@@ -146,6 +155,8 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     saveSettings({ siteRules: prefs.siteRules }).catch(() => {})
   }
   const flip = () => { mirror = !mirror; layout(); remember() }
+  // A screen capture has no timeline.
+  if (pin) for (const e of [backBtn, fwdBtn, timeEl, speedBtn]) e.hidden = true
   // Listeners on the video go away on close, since the video goes back to the page.
   const videoEvents = new AbortController()
 
@@ -223,6 +234,7 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   let saveTimer = 0
   pip.addEventListener('resize', () => {
     layout()
+    if (pin) return // its shape is the picked part, not the size wanted for videos
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(() => {
       // Save the unrotated shape, so the next window opens the usual way round.
@@ -237,7 +249,7 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     const k = e.key.toLowerCase()
     if (k === prefs.rotateKey.toLowerCase()) session.rotate(e.shiftKey ? -90 : 90)
     else if (k === 'm') flip()
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); session.skip(e.key === 'ArrowLeft' ? -1 : 1) }
+    if (!pin && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); session.skip(e.key === 'ArrowLeft' ? -1 : 1) }
   })
   pip.addEventListener('pagehide', () => session.close(), { once: true })
 

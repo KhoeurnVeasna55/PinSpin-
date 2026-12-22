@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatTime, nextSpeed, rotate, rotatedBox, skipTo } from '../src/content/layout'
+import { cropInset, dragRect, fitLongSide, formatTime, nextSpeed, rotate, rotatedBox, skipTo } from '../src/content/layout'
 
 test('rotate wraps', () => {
   expect(rotate(270, 90)).toBe(0)
@@ -31,4 +31,19 @@ test('nextSpeed steps through the presets and wraps', () => {
   expect(nextSpeed(2, 1)).toBe(0.25)
   expect(nextSpeed(0.25, -1)).toBe(2)
   expect(nextSpeed(1.1, 1)).toBe(1.25) // a speed the site picked
+})
+
+test('dragRect works in any direction, stays inside, and ignores a plain click', () => {
+  expect(dragRect(0.75, 0.5, 0.25, 0.25)).toEqual({ x: 0.25, y: 0.25, w: 0.5, h: 0.25 })
+  expect(dragRect(0.5, 0.5, 2, -1)).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.5 })
+  expect(dragRect(0.5, 0.5, 0.505, 0.9)).toBeNull()
+})
+
+test('cropInset is top right bottom left', () => {
+  expect(cropInset({ x: 0.25, y: 0.125, w: 0.5, h: 0.25 })).toBe('inset(12.5% 25% 62.5% 25%)')
+})
+
+test('fitLongSide keeps the shape', () => {
+  expect(fitLongSide(1000, 500, 480)).toEqual({ width: 480, height: 240 })
+  expect(fitLongSide(300, 600, 480)).toEqual({ width: 240, height: 480 })
 })

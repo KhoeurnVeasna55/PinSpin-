@@ -5,7 +5,7 @@ export default defineManifest({
   manifest_version: 3,
   name: 'PinSpin',
   version: pkg.version,
-  description: 'Float a page video above other apps, rotate it and add a second video.',
+  description: 'Float a page video above other apps, rotate it, or pin part of your screen.',
   permissions: ['storage'],
   action: { default_popup: 'src/popup/index.html' as string, default_title: 'PinSpin' },
   content_scripts: [{

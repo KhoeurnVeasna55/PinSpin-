@@ -41,6 +41,11 @@ export async function initPopup(doc: Document): Promise<void> {
   numberField(height, 'height', 120, 1080)
   numberField(skip, 'skipSeconds', 1, 60)
 
+  $('pin').addEventListener('click', () => {
+    void chrome.tabs.create({ url: chrome.runtime.getURL('src/pin/index.html') })
+    window.close()
+  })
+
   // The active tab: its site switch and its videos
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   const send = (msg: PopupMessage) => chrome.tabs.sendMessage(tab.id!, msg) as Promise<ListReply | undefined>

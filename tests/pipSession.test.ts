@@ -96,7 +96,8 @@ test('one rotate button turns right, Shift+click turns left; no second-video but
   expect(angle()).toBe('90')
   rot.dispatchEvent(new MouseEvent('click', { shiftKey: true }))
   expect(angle()).toBe('0')
-  expect([...doc.querySelectorAll('#bar button')].map(b => b.id)).toEqual(['back', 'play', 'fwd', 'rotate', 'mirror', 'speed', 'loop'])
+  expect([...doc.querySelectorAll('#bar > button')].map(b => b.id)).toEqual(['back', 'play', 'fwd', 'more'])
+  expect([...doc.querySelectorAll('#menu > *')].map(b => b.id)).toEqual(['time', 'rotate', 'mirror', 'speed', 'loop'])
 })
 
 test('rotating swaps the window width and height', async () => {
@@ -234,8 +235,9 @@ test('a pin opens at its own size, cropped, without video-only controls or savin
   const s = await openSession(document.querySelector('video')!, { width: 300, height: 200, crop: 'inset(1% 2% 3% 4%)' })
   expect(request).toHaveBeenCalledWith({ width: 300, height: 200 })
   expect(geometry(s)).toContain('object-view-box:inset(1% 2% 3% 4%)')
-  const shown = [...s.window.document.querySelectorAll<HTMLElement>('#bar > *')].filter(e => !e.hidden).map(e => e.id)
-  expect(shown).toEqual(['play', 'rotate', 'mirror'])
+  const shown = (sel: string) => [...s.window.document.querySelectorAll<HTMLElement>(sel)].filter(e => !e.hidden).map(e => e.id)
+  expect(shown('#bar > button')).toEqual(['play', 'more'])
+  expect(shown('#menu > *')).toEqual(['rotate', 'mirror'])
   vi.useFakeTimers()
   s.window.dispatchEvent(new Event('resize'))
   vi.runAllTimers()
@@ -249,4 +251,28 @@ test('a pin keeps the shape of the picked part, so nothing outside it can show',
   expect(w / h).toBeCloseTo(300 / 200, 3)
   expect(w).toBeLessThanOrEqual(s.window.innerWidth)
   expect(h).toBeLessThanOrEqual(s.window.innerHeight)
+})
+
+test('the menu starts closed, stays open while used, and closes on ☰, Escape or a click on the video', async () => {
+  const s = await openSession(document.querySelector('video')!)
+  const doc = s.window.document
+  const more = doc.getElementById('more')!, menu = doc.getElementById('menu')!
+  const isOpen = () => {
+    expect(more.getAttribute('aria-expanded')).toBe(String(!menu.hidden))
+    return !menu.hidden
+  }
+  const press = (el: Element) => { el.dispatchEvent(new Event('pointerdown', { bubbles: true })); (el as HTMLElement).click() }
+  expect(isOpen()).toBe(false)
+  press(more)
+  expect(isOpen()).toBe(true)
+  press(doc.getElementById('mirror')!)
+  expect(isOpen()).toBe(true)
+  press(more)
+  expect(isOpen()).toBe(false)
+  press(more)
+  doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  expect(isOpen()).toBe(false)
+  press(more)
+  press(s.main)
+  expect(isOpen()).toBe(false)
 })

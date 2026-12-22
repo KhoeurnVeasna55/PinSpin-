@@ -11,7 +11,9 @@ function fakeChrome(fail = false) {
       get: async (keys: Record<string, unknown>) => ({ ...keys, ...store }),
       set: async (items: Record<string, unknown>) => { Object.assign(store, items) },
     } },
+    runtime: { getURL: (p: string) => `chrome-extension://id/${p}` },
     tabs: {
+      create: vi.fn(async () => {}),
       query: async () => [{ id: 7 }],
       sendMessage: async (_id: number, msg: unknown) => {
         sent.push(msg)
@@ -29,7 +31,7 @@ beforeEach(() => {
   document.body.innerHTML = `
     <span id="site"></span><input id="enabled" type="checkbox">
     <ul id="videos"></ul><p id="status"></p>
-    <input id="rotateKey"><input id="width" type="number"><input id="height" type="number"><span id="saved"></span>`
+    <input id="rotateKey"><input id="width" type="number"><input id="height" type="number"><input id="skipSeconds" type="number"><input id="remember" type="checkbox"><button id="pin"></button><span id="saved"></span>`
   window.close = vi.fn()
   fakeChrome()
 })
@@ -74,4 +76,38 @@ test('a page PinSpin cannot reach shows a hint instead of videos', async () => {
   await initPopup(document)
   expect(document.getElementById('status')!.textContent).toMatch(/reload/i)
   expect((document.getElementById('enabled') as HTMLInputElement).disabled).toBe(true)
+})
+
+test('skip seconds loads and saves within 1 to 60', async () => {
+  store = { skipSeconds: 10 }
+  await initPopup(document)
+  const skip = document.getElementById('skipSeconds') as HTMLInputElement
+  expect(skip.value).toBe('10')
+  skip.value = '90'
+  skip.dispatchEvent(new Event('change'))
+  await new Promise(r => setTimeout(r))
+  expect(store.skipSeconds).toBe(60)
+})
+
+test('remember switch adds and removes the rule for this site only', async () => {
+  const other = { angle: 90, mirror: true, speed: 0.5 }
+  store = { siteRules: { 'vimeo.com': other } }
+  await initPopup(document)
+  const box = document.getElementById('remember') as HTMLInputElement
+  expect(box.checked).toBe(false)
+  box.checked = true
+  box.dispatchEvent(new Event('change'))
+  await new Promise(r => setTimeout(r))
+  expect(store.siteRules).toEqual({ 'vimeo.com': other, 'www.youtube.com': { angle: 0, mirror: false, speed: 1 } })
+  box.checked = false
+  box.dispatchEvent(new Event('change'))
+  await new Promise(r => setTimeout(r))
+  expect(store.siteRules).toEqual({ 'vimeo.com': other })
+})
+
+test('Live Pin opens its page, even from a page PinSpin cannot reach', async () => {
+  fakeChrome(true)
+  await initPopup(document)
+  document.getElementById('pin')!.click()
+  expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome-extension://id/src/pin/index.html' })
 })

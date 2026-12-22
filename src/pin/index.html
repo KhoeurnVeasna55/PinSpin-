@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Live Pin · PinSpin</title>
+  <link rel="stylesheet" href="../popup/popup.css">
+  <link rel="stylesheet" href="./pin.css">
+</head>
+<body>
+  <main>
+    <h1>Live Pin</h1>
+    <p id="hint" role="status">Pick a tab, window or screen. Then choose the part to keep floating above everything else.</p>
+    <div class="actions">
+      <button id="choose" class="primary">Choose what to pin</button>
+      <button id="float" class="primary" hidden>Float it</button>
+      <button id="whole" hidden>Use the whole picture</button>
+    </div>
+    <div id="stage" hidden>
+      <video id="live" muted playsinline></video>
+      <div id="selection" hidden></div>
+    </div>
+  </main>
+  <script type="module" src="./pin.ts"></script>
+</body>
+</html>

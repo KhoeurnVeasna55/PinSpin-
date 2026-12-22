@@ -1,15 +1,21 @@
 # PinSpin
 
-A browser extension that floats a website video above your other apps, rotates it quickly, and shows a second video inside the same window.
+A browser extension that floats a website video above your other apps, and rotates it quickly.
 
-> **Status: in development.** Version 1 is built and unit tested, but not yet checked by hand in Chrome and Edge on real sites.
+> **Status: in development.** Unit tested, and checked in Chrome on YouTube. Not yet checked in Edge or on other sites.
 
 ## Features (version 1)
 
 - **Float:** point at a video (at least 200×120) and click the **Float** button at its top-left corner to open it in an always-on-top window
-- **Quick rotate:** turn the video 90° left or right; it is resized to fit the window
-- **Second video:** **+** picks another video from the same page; it appears small in a corner, can be dragged (it snaps to the nearest corner) and swapped with the main one using **⇄**
+- **Quick rotate:** one ⟳ button turns the video 90° (Shift+click turns it back); the window turns with it, so the video fills it
 - **Play and pause** inside the floating window
+- **Progress bar and time** like YouTube: a red line shows how much you have watched, the toolbar shows `watched / total` (or LIVE), and clicking or dragging the bar jumps to that point
+- **Skip** back or forward (5 seconds by default, 1–60 in the popup's settings)
+- **Mirror:** flip the video left to right, for following dance or exercise steps
+- **Speed:** 0.25× to 2×; click for faster, Shift+click for slower
+- **A–B loop:** click at the start and end of a part to repeat it, click again to stop
+- **Per-site memory:** switch on "Remember" in the popup and that site's videos open with the rotation, mirror and speed you last used there
+- **Live Pin:** from the popup, pick a tab, window or screen, drag over the part you want, and float it live above other apps; rotate, mirror and pause work there too
 - **Restore:** closing the window returns each video to its page, with its original style and controls
 - **Remembers** the window size between uses
 - **Toolbar popup:** click the PinSpin icon to see the videos on the page (pick one to jump to it), turn PinSpin on or off for the current site, change the rotate key and window size, and read a short how-to
@@ -35,7 +41,7 @@ Then load the extension:
 
 After changing the code, run `npm run build` and press the reload icon on the extension card.
 
-Code is in `src/content` (page script, floating window, layout math), `src/popup` (toolbar popup) and `src/shared` (settings, popup messages); tests are in `tests/`.
+Code is in `src/content` (page script, floating window, layout math), `src/popup` (toolbar popup), `src/pin` (Live Pin page) and `src/shared` (settings, popup messages); tests are in `tests/`.
 
 ## Keyboard shortcuts
 
@@ -45,7 +51,8 @@ These work inside the floating window.
 | --- | --- |
 | `R` | Rotate right |
 | `Shift` + `R` | Rotate left |
-| `Esc` | Close the second-video list |
+| `←` / `→` | Skip back / forward |
+| `M` | Mirror |
 
 ## Known limits
 
@@ -53,6 +60,8 @@ These work inside the floating window.
 - The extension cannot choose where the window appears on screen
 - Closing the original tab closes the window
 - The window only opens from a real click
+- Live Pin stops when its tab is closed, and a minimized window stops updating
+- On a Mac, pinning a window or the screen needs Chrome allowed under Privacy & Security → Screen Recording; pinning a tab does not
 - Videos inside frames (embedded from another site) are not supported
 - Some protected or custom video players may not work, for example ones that rebuild their player when the video leaves the page
 - The popup cannot open the floating window itself: Chrome only allows that from a click on the page, so the popup takes you to the video and you click **Float** there
@@ -65,7 +74,6 @@ Manifest V3, TypeScript, Vite with CRXJS, Document Picture-in-Picture API, Vites
 
 - [x] Float, rotate and restore one video
 - [x] Float button and playback controls
-- [x] Second video with drag and swap
 - [x] Saved settings and shortcuts
 - [ ] Testing in Chrome and Edge
 - [ ] Later: videos from a different tab

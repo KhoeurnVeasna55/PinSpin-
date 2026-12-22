@@ -19,10 +19,10 @@ h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; text-transform: upperca
 .saved { color: var(--accent); text-transform: none; letter-spacing: 0; }
 
 .videos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 168px; overflow: auto; }
-.videos button { width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+.videos button, .wide { width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--panel); color: var(--text); font: inherit; cursor: pointer;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.videos button:hover { border-color: var(--accent); }
+.videos button:hover, .wide:hover { border-color: var(--accent); }
 .status:empty { display: none; }
 .status { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--panel); color: var(--muted); }
 .videos:empty ~ .hint { display: none; }
@@ -33,7 +33,7 @@ input[type=number], .key { background: var(--panel); color: var(--text); border:
   padding: 5px 6px; font: inherit; }
 .key { width: 40px; text-align: center; text-transform: uppercase; font-weight: 600; }
 .size { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-.size input { width: 70px; }
+.size input, .num { width: 70px; }
 
 details summary { cursor: pointer; font-weight: 600; }
 details ol { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }

@@ -1,0 +1,13 @@
+body { width: auto; font-size: 15px; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+main h1 { font-size: 24px; }
+#hint { color: var(--muted); max-width: 65ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.actions button { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); cursor: pointer; }
+.actions .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+/* The stage hugs the video, so pointer positions map straight to the picture. */
+#stage { position: relative; width: fit-content; overflow: hidden; border-radius: 8px; cursor: crosshair; touch-action: none; user-select: none; }
+#live { display: block; max-width: 100%; max-height: 72vh; }
+#selection { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px #000a; pointer-events: none; }
+[hidden] { display: none !important; }

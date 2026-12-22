@@ -53,9 +53,9 @@ async function start(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
     e.textContent = text
     return e
   }
-  const backBtn = el('button', { id: 'back', 'aria-label': `Back ${secs} seconds`, title: `Back ${secs}s (←)` }, `−${secs}s`)
+  const backBtn = el('button', { id: 'back', 'aria-label': `Back ${secs} seconds`, title: `Back ${secs}s (←)` }, '«')
   const playBtn = el('button', { id: 'play', 'aria-label': 'Play or pause' })
-  const fwdBtn = el('button', { id: 'fwd', 'aria-label': `Forward ${secs} seconds`, title: `Forward ${secs}s (→)` }, `+${secs}s`)
+  const fwdBtn = el('button', { id: 'fwd', 'aria-label': `Forward ${secs} seconds`, title: `Forward ${secs}s (→)` }, '»')
   const rotBtn = el('button', { id: 'rotate', 'aria-label': 'Rotate', title: `Rotate (${key}) · Shift+click or Shift+${key} turns back` })
   const icon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg')
   for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none', stroke: 'currentColor',
@@ -70,8 +70,13 @@ async function start(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
   const speedBtn = el('button', { id: 'speed', title: 'Speed · Shift+click goes slower' })
   const loopBtn = el('button', { id: 'loop' })
   const timeEl = el('span', { id: 'time' })
+  const moreBtn = el('button', { id: 'more', 'aria-label': 'More controls', title: 'More controls', 'aria-controls': 'menu' }, '☰')
+  const menu = el('div', { id: 'menu', role: 'group', 'aria-label': 'More controls' })
+  menu.append(timeEl, rotBtn, mirrorBtn, speedBtn, loopBtn)
+  const showMenu = (open: boolean) => { menu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)) }
+  showMenu(false)
   const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': 'Video controls' })
-  bar.append(backBtn, playBtn, fwdBtn, timeEl, rotBtn, mirrorBtn, speedBtn, loopBtn)
+  bar.append(backBtn, playBtn, fwdBtn, moreBtn, menu)
   const seek = el('div', { id: 'seek', role: 'slider', 'aria-label': 'Seek', 'aria-valuemin': '0', tabindex: '0' })
   const fill = el('div', { id: 'fill' })
   const region = el('div', { id: 'region' })
@@ -226,6 +231,8 @@ async function start(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
   playBtn.onclick = () => { video.paused ? video.play().catch(() => {}) : video.pause() }
   backBtn.onclick = () => session.skip(-1)
   fwdBtn.onclick = () => session.skip(1)
+  moreBtn.onclick = () => showMenu(!!menu.hidden)
+  doc.addEventListener('pointerdown', e => { if (!bar.contains(e.target as Node)) showMenu(false) })
   rotBtn.onclick = e => session.rotate(e.shiftKey ? -90 : 90)
   mirrorBtn.onclick = flip
   speedBtn.onclick = e => { setSpeed(nextSpeed(video.playbackRate, e.shiftKey ? -1 : 1)); showSpeed(); remember() }
@@ -249,6 +256,7 @@ async function start(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
     const k = e.key.toLowerCase()
     if (k === prefs.rotateKey.toLowerCase()) session.rotate(e.shiftKey ? -90 : 90)
     else if (k === 'm') flip()
+    else if (k === 'escape' && !menu.hidden) { showMenu(false); moreBtn.focus() }
     if (!pin && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); session.skip(e.key === 'ArrowLeft' ? -1 : 1) }
   })
   pip.addEventListener('pagehide', () => session.close(), { once: true })

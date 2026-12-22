@@ -9,7 +9,8 @@ A browser extension that floats a website video above your other apps, and rotat
 - **Float:** point at a video (at least 200×120) and click the **Float** button at its top-left corner to open it in an always-on-top window
 - **Quick rotate:** one ⟳ button turns the video 90° (Shift+click turns it back); the window turns with it, so the video fills it
 - **Play and pause** inside the floating window
-- **Progress bar and time** like YouTube: a red line shows how much you have watched, the toolbar shows `watched / total` (or LIVE), and clicking or dragging the bar jumps to that point
+- **Progress bar and time** like YouTube: a red line shows how much you have watched, the ☰ menu shows `watched / total` (or LIVE), and clicking or dragging the bar jumps to that point
+- **Simple controls:** only «, play/pause, » and ☰ sit on the video; time, rotate, mirror, speed and A–B loop are in the ☰ menu
 - **Skip** back or forward (5 seconds by default, 1–60 in the popup's settings)
 - **Mirror:** flip the video left to right, for following dance or exercise steps
 - **Speed:** 0.25× to 2×; click for faster, Shift+click for slower

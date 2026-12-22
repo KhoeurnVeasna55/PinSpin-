@@ -29,7 +29,7 @@ beforeEach(() => {
   document.body.innerHTML = `
     <span id="site"></span><input id="enabled" type="checkbox">
     <ul id="videos"></ul><p id="status"></p>
-    <input id="rotateKey"><input id="width" type="number"><input id="height" type="number"><input id="skipSeconds" type="number"><span id="saved"></span>`
+    <input id="rotateKey"><input id="width" type="number"><input id="height" type="number"><input id="skipSeconds" type="number"><input id="remember" type="checkbox"><span id="saved"></span>`
   window.close = vi.fn()
   fakeChrome()
 })
@@ -85,4 +85,20 @@ test('skip seconds loads and saves within 1 to 60', async () => {
   skip.dispatchEvent(new Event('change'))
   await new Promise(r => setTimeout(r))
   expect(store.skipSeconds).toBe(60)
+})
+
+test('remember switch adds and removes the rule for this site only', async () => {
+  const other = { angle: 90, mirror: true, speed: 0.5 }
+  store = { siteRules: { 'vimeo.com': other } }
+  await initPopup(document)
+  const box = document.getElementById('remember') as HTMLInputElement
+  expect(box.checked).toBe(false)
+  box.checked = true
+  box.dispatchEvent(new Event('change'))
+  await new Promise(r => setTimeout(r))
+  expect(store.siteRules).toEqual({ 'vimeo.com': other, 'www.youtube.com': { angle: 0, mirror: false, speed: 1 } })
+  box.checked = false
+  box.dispatchEvent(new Event('change'))
+  await new Promise(r => setTimeout(r))
+  expect(store.siteRules).toEqual({ 'vimeo.com': other })
 })

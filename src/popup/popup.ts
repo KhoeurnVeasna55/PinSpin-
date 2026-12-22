@@ -6,7 +6,7 @@ export async function initPopup(doc: Document): Promise<void> {
   const site = $('site'), list = $('videos'), status = $('status'), saved = $('saved')
   const enabled = $<HTMLInputElement>('enabled')
   const key = $<HTMLInputElement>('rotateKey'), width = $<HTMLInputElement>('width'), height = $<HTMLInputElement>('height')
-  const skip = $<HTMLInputElement>('skipSeconds')
+  const skip = $<HTMLInputElement>('skipSeconds'), remember = $<HTMLInputElement>('remember')
 
   let settings = await loadSettings()
   let savedTimer = 0
@@ -51,7 +51,7 @@ export async function initPopup(doc: Document): Promise<void> {
 
   if (!reply) {
     site.textContent = 'This page'
-    enabled.disabled = true
+    enabled.disabled = remember.disabled = true
     status.textContent = "PinSpin can't run on this page. If it's a normal website, reload it and try again."
     return
   }
@@ -63,6 +63,13 @@ export async function initPopup(doc: Document): Promise<void> {
     const fresh = await loadSettings()
     await save({ disabledSites: toggleSite(fresh.disabledSites, host, enabled.checked) })
     render()
+  })
+
+  remember.checked = host in settings.siteRules
+  remember.addEventListener('change', async () => {
+    const { [host]: _, ...rules } = (await loadSettings()).siteRules
+    if (remember.checked) rules[host] = { angle: 0, mirror: false, speed: 1 }
+    await save({ siteRules: rules })
   })
 
   const render = () => {

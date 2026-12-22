@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { openSession } from '../src/content/pipSession'
+import { openSession, prefs } from '../src/content/pipSession'
 
 // A same-origin iframe stands in for the Document Picture-in-Picture window.
 function fakePip() {
@@ -96,7 +96,7 @@ test('one rotate button turns right, Shift+click turns left; no second-video but
   expect(angle()).toBe('90')
   rot.dispatchEvent(new MouseEvent('click', { shiftKey: true }))
   expect(angle()).toBe('0')
-  expect([...doc.querySelectorAll('#bar button')].map(b => b.id)).toEqual(['back', 'play', 'fwd', 'rotate'])
+  expect([...doc.querySelectorAll('#bar button')].map(b => b.id)).toEqual(['back', 'play', 'fwd', 'rotate', 'mirror', 'speed', 'loop'])
 })
 
 test('rotating swaps the window width and height', async () => {
@@ -151,4 +151,78 @@ test('a live stream shows LIVE instead of a total', async () => {
   timed(a, 42, Infinity)
   const s = await openSession(a)
   expect(s.window.document.getElementById('time')!.textContent).toBe('LIVE')
+})
+
+const geometry = (s: { window: Window }) => s.window.document.querySelector('style:last-of-type')!.textContent!
+const press = (s: { window: Window }, id: string, shiftKey = false) =>
+  s.window.document.getElementById(id)!.dispatchEvent(new MouseEvent('click', { shiftKey }))
+
+test('mirror flips the picture and flips it back', async () => {
+  const s = await openSession(document.querySelector('video')!)
+  press(s, 'mirror')
+  expect(geometry(s)).toContain('scaleX(-1)')
+  s.window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }))
+  expect(geometry(s)).not.toContain('scaleX(-1)')
+})
+
+test('speed steps up and down, and the page gets its own speed back', async () => {
+  const a = document.querySelector('video')!
+  a.playbackRate = 1.5
+  const s = await openSession(a)
+  press(s, 'speed')
+  expect(a.playbackRate).toBe(1.75)
+  press(s, 'speed', true)
+  press(s, 'speed', true)
+  expect(a.playbackRate).toBe(1.25)
+  s.close()
+  expect(a.playbackRate).toBe(1.5)
+})
+
+test('A-B loop: set A, set B, repeat, then clear', async () => {
+  const a = document.querySelector('video')!
+  timed(a, 10, 600)
+  const s = await openSession(a)
+  press(s, 'loop')
+  a.currentTime = 20
+  press(s, 'loop')
+  expect(a.currentTime).toBe(10)
+  a.currentTime = 20.1
+  a.dispatchEvent(new Event('timeupdate'))
+  expect(a.currentTime).toBe(10)
+  press(s, 'loop')
+  a.currentTime = 20.1
+  a.dispatchEvent(new Event('timeupdate'))
+  expect(a.currentTime).toBe(20.1)
+})
+
+test('A-B points set backwards still loop, and a new video clears them', async () => {
+  const a = document.querySelector('video')!
+  timed(a, 20, 600)
+  const s = await openSession(a)
+  press(s, 'loop')
+  a.currentTime = 10
+  press(s, 'loop')
+  a.currentTime = 25
+  a.dispatchEvent(new Event('timeupdate'))
+  expect(a.currentTime).toBe(10)
+  a.dispatchEvent(new Event('emptied'))
+  a.currentTime = 25
+  a.dispatchEvent(new Event('timeupdate'))
+  expect(a.currentTime).toBe(25)
+})
+
+test('a remembered site opens with its rule and saves changes to it', async () => {
+  const set = vi.fn(async (_: any) => {})
+  ;(globalThis as any).chrome = { storage: { local: { set } } }
+  prefs.siteRules = { [location.hostname]: { angle: 90, mirror: true, speed: 0.5 } }
+  const a = document.querySelector('video')!
+  const s = await openSession(a)
+  expect(geometry(s)).toContain('rotate(90deg) scaleX(-1)')
+  expect(a.playbackRate).toBe(0.5)
+  press(s, 'mirror')
+  expect(set).toHaveBeenLastCalledWith({ siteRules: { [location.hostname]: { angle: 90, mirror: false, speed: 0.5 } } })
+  prefs.siteRules = {}
+  set.mockClear()
+  press(s, 'mirror')
+  expect(set).not.toHaveBeenCalled()
 })

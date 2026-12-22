@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatTime, rotate, rotatedBox, skipTo } from '../src/content/layout'
+import { formatTime, nextSpeed, rotate, rotatedBox, skipTo } from '../src/content/layout'
 
 test('rotate wraps', () => {
   expect(rotate(270, 90)).toBe(0)
@@ -23,4 +23,12 @@ test('formatTime reads like YouTube', () => {
   expect(formatTime(65.7)).toBe('1:05')
   expect(formatTime(3725)).toBe('1:02:05')
   expect(formatTime(NaN)).toBe('0:00')
+})
+
+test('nextSpeed steps through the presets and wraps', () => {
+  expect(nextSpeed(1, 1)).toBe(1.25)
+  expect(nextSpeed(1, -1)).toBe(0.75)
+  expect(nextSpeed(2, 1)).toBe(0.25)
+  expect(nextSpeed(0.25, -1)).toBe(2)
+  expect(nextSpeed(1.1, 1)).toBe(1.25) // a speed the site picked
 })

@@ -1,5 +1,5 @@
 import css from './pip.css?inline'
-import { type Angle, formatTime, rotate, rotatedBox, skipTo } from './layout'
+import { type Angle, formatTime, nextSpeed, rotate, rotatedBox, skipTo } from './layout'
 import { takeVideo } from './videoHost'
 import { DEFAULTS, type Settings, saveSettings } from '../shared/settings'
 
@@ -28,8 +28,11 @@ export function openSession(video: HTMLVideoElement): Promise<PipSession> {
 async function start(video: HTMLVideoElement): Promise<PipSession> {
   // One window at a time: the first video goes home before the new one moves.
   current?.close()
+  const rule = prefs.siteRules[location.hostname]
+  let angle: Angle = rule?.angle ?? 0
+  let mirror = rule?.mirror ?? false
   // Must be the first await so the click's user activation is still valid.
-  const pip = await documentPictureInPicture.requestWindow({ width: prefs.width, height: prefs.height })
+  const pip = await documentPictureInPicture.requestWindow(rotatedBox(angle, prefs.width, prefs.height))
   const doc = pip.document
 
   const style = doc.createElement('style')
@@ -59,12 +62,16 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     icon.append(path)
   }
   rotBtn.append(icon)
+  const mirrorBtn = el('button', { id: 'mirror', 'aria-label': 'Mirror', title: 'Mirror (M)' }, '⇋')
+  const speedBtn = el('button', { id: 'speed', title: 'Speed · Shift+click goes slower' })
+  const loopBtn = el('button', { id: 'loop' })
   const timeEl = el('span', { id: 'time' })
   const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': 'Video controls' })
-  bar.append(backBtn, playBtn, fwdBtn, timeEl, rotBtn)
+  bar.append(backBtn, playBtn, fwdBtn, timeEl, rotBtn, mirrorBtn, speedBtn, loopBtn)
   const seek = el('div', { id: 'seek', role: 'slider', 'aria-label': 'Seek', 'aria-valuemin': '0', tabindex: '0' })
   const fill = el('div', { id: 'fill' })
-  seek.append(fill)
+  const region = el('div', { id: 'region' })
+  seek.append(region, fill)
   doc.body.append(bar, seek)
 
   const playing = !video.paused
@@ -74,7 +81,12 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   video.className = 'main'
   if (playing) video.play().catch(() => {})
 
-  let angle: Angle = 0
+  // defaultPlaybackRate too, so the speed survives the site loading its next video.
+  const setSpeed = (rate: number, fallback = rate) => { video.defaultPlaybackRate = fallback; video.playbackRate = rate }
+  const pageSpeed = [video.playbackRate, video.defaultPlaybackRate] as const
+  if (rule) setSpeed(rule.speed)
+
+  let loop: { a: number; b: number | null } | null = null
   let closed = false
 
   // Geometry lives in a stylesheet with !important: players such as YouTube keep writing
@@ -83,7 +95,8 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     if (closed) return
     const box = rotatedBox(angle, pip.innerWidth, pip.innerHeight)
     geo.textContent = `.main{width:${box.width}px!important;height:${box.height}px!important;left:50%!important;top:50%!important;` +
-      `right:auto!important;bottom:auto!important;transform:translate(-50%, -50%) rotate(${angle}deg)!important}`
+      `right:auto!important;bottom:auto!important;transform:translate(-50%, -50%) rotate(${angle}deg)${mirror ? ' scaleX(-1)' : ''}!important}`
+    mirrorBtn.setAttribute('aria-pressed', String(mirror))
   }
   const showPlay = () => { playBtn.textContent = video.paused ? '▶' : '❚❚' }
   const showTime = () => {
@@ -96,6 +109,43 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     seek.setAttribute('aria-valuenow', String(Math.round(t)))
     seek.setAttribute('aria-valuetext', timeEl.textContent)
   }
+  const showSpeed = () => {
+    speedBtn.textContent = `${video.playbackRate}×`
+    speedBtn.setAttribute('aria-label', `Speed ${video.playbackRate}`)
+  }
+  const showLoop = () => {
+    const [text, title] = !loop ? ['A–B', 'Loop a part: click at its start']
+      : loop.b === null ? ['A…', 'Now click at the end of the part'] : ['A–B ✕', 'Stop looping']
+    loopBtn.textContent = text
+    loopBtn.title = title
+    loopBtn.setAttribute('aria-label', title)
+    loopBtn.setAttribute('aria-pressed', String(!!loop))
+    const d = video.duration
+    loopBtn.hidden = d === Infinity
+    region.hidden = !loop || !(d > 0)
+    if (loop) {
+      region.style.left = `${(loop.a / d) * 100}%`
+      region.style.width = `${(((loop.b ?? loop.a) - loop.a) / d) * 100}%`
+    }
+  }
+  const markLoop = () => {
+    const t = video.currentTime
+    if (!loop) loop = { a: t, b: null }
+    else if (loop.b !== null) loop = null
+    else if (Math.abs(t - loop.a) >= 0.5) { // closer than that would only stutter
+      loop = { a: Math.min(t, loop.a), b: Math.max(t, loop.a) }
+      video.currentTime = loop.a
+    }
+    showLoop()
+  }
+  const keepLoop = () => { if (loop && loop.b !== null && video.currentTime >= loop.b) video.currentTime = loop.a }
+  // Only sites switched on in the popup are remembered.
+  const remember = () => {
+    if (!prefs.siteRules[location.hostname]) return
+    prefs.siteRules = { ...prefs.siteRules, [location.hostname]: { angle, mirror, speed: video.playbackRate } }
+    saveSettings({ siteRules: prefs.siteRules }).catch(() => {})
+  }
+  const flip = () => { mirror = !mirror; layout(); remember() }
   // Listeners on the video go away on close, since the video goes back to the page.
   const videoEvents = new AbortController()
 
@@ -108,6 +158,7 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
       // Every quarter turn flips the shape, so turn the window too. Needs a click or key press;
       // if the browser refuses, the video still fits inside the old window.
       try { pip.resizeBy(pip.innerHeight - pip.innerWidth, pip.innerWidth - pip.innerHeight) } catch {}
+      remember()
     },
     skip(dir) { video.currentTime = skipTo(video.currentTime, dir * prefs.skipSeconds, video.duration) },
     close() {
@@ -115,6 +166,7 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
       closed = true
       if (current === session) current = null
       videoEvents.abort()
+      setSpeed(...pageSpeed)
       const playing = !video.paused
       restore()
       if (playing && video.isConnected) video.play().catch(() => {})
@@ -125,11 +177,24 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   layout()
   showPlay()
   showTime()
+  showSpeed()
+  showLoop()
 
   const on = { signal: videoEvents.signal }
   video.addEventListener('play', showPlay, on)
   video.addEventListener('pause', showPlay, on)
   for (const type of ['timeupdate', 'durationchange', 'loadedmetadata', 'seeked']) video.addEventListener(type, showTime, on)
+  video.addEventListener('ratechange', showSpeed, on)
+  video.addEventListener('durationchange', showLoop, on)
+  video.addEventListener('timeupdate', keepLoop, on)
+  video.addEventListener('emptied', () => { loop = null; showLoop() }, on) // another video: old points mean nothing
+  // A loop that reaches the very end: go again before the site's autoplay hears about it.
+  video.addEventListener('ended', e => {
+    if (!loop || loop.b === null) return
+    e.stopImmediatePropagation()
+    video.currentTime = loop.a
+    video.play().catch(() => {})
+  }, { ...on, capture: true })
 
   // Click or drag on the progress bar to jump, like YouTube.
   seek.addEventListener('pointerdown', e => {
@@ -151,6 +216,9 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
   backBtn.onclick = () => session.skip(-1)
   fwdBtn.onclick = () => session.skip(1)
   rotBtn.onclick = e => session.rotate(e.shiftKey ? -90 : 90)
+  mirrorBtn.onclick = flip
+  speedBtn.onclick = e => { setSpeed(nextSpeed(video.playbackRate, e.shiftKey ? -1 : 1)); showSpeed(); remember() }
+  loopBtn.onclick = markLoop
 
   let saveTimer = 0
   pip.addEventListener('resize', () => {
@@ -165,7 +233,10 @@ async function start(video: HTMLVideoElement): Promise<PipSession> {
     }, 500)
   })
   doc.addEventListener('keydown', e => {
-    if (e.key.toLowerCase() === prefs.rotateKey.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) session.rotate(e.shiftKey ? -90 : 90)
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const k = e.key.toLowerCase()
+    if (k === prefs.rotateKey.toLowerCase()) session.rotate(e.shiftKey ? -90 : 90)
+    else if (k === 'm') flip()
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); session.skip(e.key === 'ArrowLeft' ? -1 : 1) }
   })
   pip.addEventListener('pagehide', () => session.close(), { once: true })

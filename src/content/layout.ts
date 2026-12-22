@@ -22,3 +22,10 @@ export function formatTime(sec: number): string {
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = String(t % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
+
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+
+// Next preset above or below `rate` (which may be a speed the site picked), wrapping at the ends.
+export function nextSpeed(rate: number, dir: 1 | -1): number {
+  return dir > 0 ? SPEEDS.find(s => s > rate) ?? SPEEDS[0] : SPEEDS.findLast(s => s < rate) ?? SPEEDS[SPEEDS.length - 1]
+}

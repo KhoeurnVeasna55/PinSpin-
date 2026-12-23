@@ -5,6 +5,6 @@ import manifest from './manifest.config'
 
 export default defineConfig({
   plugins: [crx({ manifest })],
-  build: { rollupOptions: { input: { pin: 'src/pin/index.html' } } }, // opened by the popup, so not in the manifest
+  build: { rollupOptions: { input: { pin: 'src/pin/index.html', offscreen: 'src/offscreen/index.html' } } }, // opened by code, so not in the manifest
   test: { environment: 'jsdom' },
 })

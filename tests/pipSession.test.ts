@@ -96,7 +96,8 @@ test('one rotate button turns right, Shift+click turns left; no second-video but
   expect(angle()).toBe('90')
   rot.dispatchEvent(new MouseEvent('click', { shiftKey: true }))
   expect(angle()).toBe('0')
-  expect([...doc.querySelectorAll('#bar button')].map(b => b.id)).toEqual(['back', 'play', 'fwd', 'rotate', 'mirror', 'speed', 'loop'])
+  expect([...doc.querySelectorAll('#bar > button')].map(b => b.id)).toEqual(['back', 'play', 'fwd', 'more'])
+  expect([...doc.querySelectorAll('#menu > *')].map(b => b.id)).toEqual(['time', 'rotate', 'mirror', 'speed', 'loop', 'download', 'save'])
 })
 
 test('rotating swaps the window width and height', async () => {
@@ -234,8 +235,9 @@ test('a pin opens at its own size, cropped, without video-only controls or savin
   const s = await openSession(document.querySelector('video')!, { width: 300, height: 200, crop: 'inset(1% 2% 3% 4%)' })
   expect(request).toHaveBeenCalledWith({ width: 300, height: 200 })
   expect(geometry(s)).toContain('object-view-box:inset(1% 2% 3% 4%)')
-  const shown = [...s.window.document.querySelectorAll<HTMLElement>('#bar > *')].filter(e => !e.hidden).map(e => e.id)
-  expect(shown).toEqual(['play', 'rotate', 'mirror'])
+  const shown = (sel: string) => [...s.window.document.querySelectorAll<HTMLElement>(sel)].filter(e => !e.hidden).map(e => e.id)
+  expect(shown('#bar > button')).toEqual(['play', 'more'])
+  expect(shown('#menu > *')).toEqual(['rotate', 'mirror'])
   vi.useFakeTimers()
   s.window.dispatchEvent(new Event('resize'))
   vi.runAllTimers()
@@ -249,4 +251,89 @@ test('a pin keeps the shape of the picked part, so nothing outside it can show',
   expect(w / h).toBeCloseTo(300 / 200, 3)
   expect(w).toBeLessThanOrEqual(s.window.innerWidth)
   expect(h).toBeLessThanOrEqual(s.window.innerHeight)
+})
+
+test('the menu starts closed, stays open while used, and closes on ☰, Escape or a click on the video', async () => {
+  const s = await openSession(document.querySelector('video')!)
+  const doc = s.window.document
+  const more = doc.getElementById('more')!, menu = doc.getElementById('menu')!
+  const isOpen = () => {
+    expect(more.getAttribute('aria-expanded')).toBe(String(!menu.hidden))
+    return !menu.hidden
+  }
+  const press = (el: Element) => { el.dispatchEvent(new Event('pointerdown', { bubbles: true })); (el as HTMLElement).click() }
+  expect(isOpen()).toBe(false)
+  press(more)
+  expect(isOpen()).toBe(true)
+  press(doc.getElementById('mirror')!)
+  expect(isOpen()).toBe(true)
+  press(more)
+  expect(isOpen()).toBe(false)
+  press(more)
+  doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  expect(isOpen()).toBe(false)
+  press(more)
+  press(s.main)
+  expect(isOpen()).toBe(false)
+})
+
+test('⬇ offers the qualities, downloads the picked one and shows the answer', async () => {
+  const sendMessage = vi.fn(async () => '')
+  ;(globalThis as any).chrome = { runtime: { sendMessage } }
+  document.title = 'My clip'
+  const v = document.querySelector('video')!
+  v.innerHTML = '<source src="https://cdn.test/a-720p.mp4"><source src="https://cdn.test/a-360p.mp4">'
+  Object.defineProperty(v, 'currentSrc', { value: 'https://cdn.test/a-720p.mp4' })
+  const s = await openSession(v)
+  const doc = s.window.document, save = doc.getElementById('save')!
+  expect(save.hidden).toBe(true)
+  doc.getElementById('download')!.click()
+  const picks = [...save.querySelectorAll('button')]
+  expect(picks.map(b => b.textContent)).toEqual(['720p MP4', '360p MP4'])
+  picks[1].click()
+  expect(sendMessage).toHaveBeenCalledWith({ type: 'download', url: 'https://cdn.test/a-360p.mp4', title: 'My clip' })
+  await vi.waitFor(() => expect(save.textContent).toMatch(/Saving/))
+  sendMessage.mockResolvedValue('The site refused.')
+  doc.getElementById('download')!.click()
+  save.querySelector('button')!.click()
+  await vi.waitFor(() => expect(save.textContent).toBe('The site refused.'))
+})
+
+test('with A–B set, ⬇ can save only that part and shows the progress', async () => {
+  const sendMessage = vi.fn(async (_: any) => '')
+  const port = { postMessage: vi.fn(), disconnect: vi.fn(), onMessage: { addListener: (f: any) => { port.say = f } }, onDisconnect: { addListener: (f: any) => { port.drop = f } } } as any
+  ;(globalThis as any).chrome = { runtime: { sendMessage, connect: vi.fn(() => port) } }
+  document.title = 'My clip'
+  const v = document.querySelector('video')!
+  Object.defineProperty(v, 'currentSrc', { value: 'https://cdn.test/a-720p.mp4' })
+  Object.defineProperty(v, 'duration', { value: 600, configurable: true })
+  const s = await openSession(v)
+  const doc = s.window.document, save = doc.getElementById('save')!, get = doc.getElementById('download') as HTMLButtonElement
+  const pick = (text: string) => [...save.querySelectorAll('button')].find(b => b.textContent === text)!
+  get.click()
+  expect(save.textContent).toMatch(/A–B/) // a hint, as no part is marked yet
+  get.click()
+  v.currentTime = 65; doc.getElementById('loop')!.click()
+  v.currentTime = 70; doc.getElementById('loop')!.click()
+
+  get.click()
+  expect(pick('Only 1:05–1:10').getAttribute('aria-pressed')).toBe('true')
+  pick('Whole video').click()
+  expect(pick('Whole video').getAttribute('aria-pressed')).toBe('true')
+  pick('Only 1:05–1:10').click()
+  pick('720p MP4').click()
+  await vi.waitFor(() => expect(port.postMessage).toHaveBeenCalledWith({ url: 'https://cdn.test/a-720p.mp4', a: 65, b: 70, title: 'My clip 1.05-1.10' }))
+  expect(sendMessage).toHaveBeenCalledWith({ type: 'trim-ready' })
+  expect(get.disabled).toBe(true)
+  port.say({ progress: 0.42 })
+  expect(save.textContent).toBe('Cutting… 42%')
+  port.say({ done: '' })
+  expect(save.textContent).toMatch(/Saving/)
+  expect(get.disabled).toBe(false)
+
+  get.click(); pick('720p MP4').click()
+  await vi.waitFor(() => expect(port.postMessage).toHaveBeenCalledTimes(2))
+  port.drop()
+  expect(save.textContent).toMatch(/stopped/i)
+  expect(get.disabled).toBe(false)
 })

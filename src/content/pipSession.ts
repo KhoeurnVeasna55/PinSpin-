@@ -1,6 +1,8 @@
 import css from './pip.css?inline'
 import { type Angle, formatTime, nextSpeed, rotate, rotatedBox, skipTo } from './layout'
+import { type Choice, downloadChoices } from './downloads'
 import { takeVideo } from './videoHost'
+import type { DownloadMessage, TrimReadyMessage, TrimReply, TrimRequest } from '../shared/messages'
 import { DEFAULTS, type Settings, saveSettings } from '../shared/settings'
 
 export interface PipSession {
@@ -69,11 +71,14 @@ async function start(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
   const mirrorBtn = el('button', { id: 'mirror', 'aria-label': 'Mirror', title: 'Mirror (M)' }, '⇋')
   const speedBtn = el('button', { id: 'speed', title: 'Speed · Shift+click goes slower' })
   const loopBtn = el('button', { id: 'loop' })
+  const downloadBtn = el('button', { id: 'download', 'aria-label': 'Download', title: 'Download' }, '⬇') as HTMLButtonElement
+  const save = el('div', { id: 'save', role: 'status' })
+  save.hidden = true
   const timeEl = el('span', { id: 'time' })
   const moreBtn = el('button', { id: 'more', 'aria-label': 'More controls', title: 'More controls', 'aria-controls': 'menu' }, '☰')
   const menu = el('div', { id: 'menu', role: 'group', 'aria-label': 'More controls' })
-  menu.append(timeEl, rotBtn, mirrorBtn, speedBtn, loopBtn)
-  const showMenu = (open: boolean) => { menu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)) }
+  menu.append(timeEl, rotBtn, mirrorBtn, speedBtn, loopBtn, downloadBtn, save)
+  const showMenu = (open: boolean) => { menu.hidden = !open; save.hidden = true; moreBtn.setAttribute('aria-expanded', String(open)) }
   showMenu(false)
   const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': 'Video controls' })
   bar.append(backBtn, playBtn, fwdBtn, moreBtn, menu)
@@ -161,7 +166,7 @@ async function start(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
   }
   const flip = () => { mirror = !mirror; layout(); remember() }
   // A screen capture has no timeline.
-  if (pin) for (const e of [backBtn, fwdBtn, timeEl, speedBtn]) e.hidden = true
+  if (pin) for (const e of [backBtn, fwdBtn, timeEl, speedBtn, downloadBtn]) e.hidden = true
   // Listeners on the video go away on close, since the video goes back to the page.
   const videoEvents = new AbortController()
 
@@ -237,6 +242,59 @@ async function start(video: HTMLVideoElement, pin?: Pin): Promise<PipSession> {
   mirrorBtn.onclick = flip
   speedBtn.onclick = e => { setSpeed(nextSpeed(video.playbackRate, e.shiftKey ? -1 : 1)); showSpeed(); remember() }
   loopBtn.onclick = markLoop
+  // In a small window the menu scrolls, so bring this part into view.
+  const showSave = () => { save.hidden = false; menu.scrollTop = menu.scrollHeight }
+  const say = (text: string) => { save.replaceChildren(text); showSave() }
+  const RELOAD = 'PinSpin was updated. Reload the page and try again.'
+  const result = (problem: string) => say(problem || 'Saving to your Downloads folder.')
+  const download = async ({ url }: Choice) => {
+    say('Starting…')
+    const msg: DownloadMessage = { type: 'download', url, title: document.title }
+    try { result(await chrome.runtime.sendMessage(msg)) } catch { say(RELOAD) }
+  }
+  const clock = (sec: number) => formatTime(sec).replaceAll(':', '.') // file names can't hold ':'
+  const downloadPart = async ({ url }: Choice, a: number, b: number) => {
+    say('Starting…')
+    downloadBtn.disabled = true
+    const finish = (problem: string) => { downloadBtn.disabled = false; showMenu(true); result(problem) }
+    try {
+      const ready: TrimReadyMessage = { type: 'trim-ready' }
+      const problem: string = await chrome.runtime.sendMessage(ready)
+      if (problem) return finish(problem)
+      const port = chrome.runtime.connect({ name: 'trim' })
+      port.onMessage.addListener((r: TrimReply) => {
+        if ('progress' in r) return say(`Cutting… ${Math.round(r.progress * 100)}%`)
+        finish(r.done)
+        port.disconnect()
+      })
+      port.onDisconnect.addListener(() => finish('Cutting stopped. Please try again.'))
+      const request: TrimRequest = { url, a, b, title: `${document.title} ${clock(a)}-${clock(b)}` }
+      port.postMessage(request)
+    } catch { finish(RELOAD) }
+  }
+  const showChoices = (choices: Choice[], part: { a: number; b: number } | null) => {
+    const button = (text: string, onclick: () => void) => {
+      const b = el('button', {}, text)
+      b.onclick = onclick
+      return b
+    }
+    const qualities = choices.map(c => button(c.label, () => { void (part ? downloadPart(c, part.a, part.b) : download(c)) }))
+    if (loop && loop.b !== null) {
+      const marked = { a: loop.a, b: loop.b }
+      const whole = button('Whole video', () => showChoices(choices, null))
+      const only = button(`Only ${formatTime(marked.a)}–${formatTime(marked.b)}`, () => showChoices(choices, marked))
+      whole.setAttribute('aria-pressed', String(!part))
+      only.setAttribute('aria-pressed', String(!!part))
+      save.replaceChildren(whole, only, el('small', {}, 'Click a quality to save:'), ...qualities)
+    } else save.replaceChildren(...qualities, el('small', {}, 'To save only a part, mark it with A–B first.'))
+    showSave()
+  }
+  downloadBtn.onclick = () => {
+    if (save.querySelector('button') && !save.hidden) { save.hidden = true; return }
+    const choices = downloadChoices(video, location.hostname)
+    if (typeof choices === 'string') return say(choices)
+    showChoices(choices, loop && loop.b !== null ? { a: loop.a, b: loop.b } : null)
+  }
 
   let saveTimer = 0
   pip.addEventListener('resize', () => {
